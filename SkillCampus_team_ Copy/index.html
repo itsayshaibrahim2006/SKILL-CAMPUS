@@ -1,0 +1,3472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SkillCampus - Peer-to-Peer College Skill Exchange Platform</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238B5CF6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M22 10v6M2 10l10-5 10 5-10 5z'/><path d='M6 12v5c3 3 9 3 12 0v-5'/></svg>">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#EEF2FF',
+              100: '#E0E7FF',
+              200: '#C7D2FE',
+              500: '#6366F1',
+              600: '#4F46E5',
+              700: '#4338CA',
+              neon: '#8B5CF6',
+              accent: '#EC4899',
+              cyan: '#06B6D4',
+              emerald: '#10B981'
+            },
+            darkBg: '#090D16',
+            cardBg: '#111827',
+            cardBorder: 'rgba(255, 255, 255, 0.08)'
+          }
+        }
+      }
+    }
+  </script>
+  <!-- React & Babel Standalone for Instant Local Execution -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Canvas Confetti for Celebration effects -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #090D16;
+      color: #F3F4F6;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: rgba(17, 24, 39, 0.75);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .glass-nav {
+      background: rgba(9, 13, 22, 0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glow-purple {
+      box-shadow: 0 0 25px -5px rgba(139, 92, 246, 0.4);
+    }
+    .glow-cyan {
+      box-shadow: 0 0 25px -5px rgba(6, 182, 212, 0.4);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #090D16;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #374151;
+      border-radius: 4px;
+    }
+    .gradient-text {
+      background: linear-gradient(135deg, #A78BFA 0%, #F472B6 50%, #38BDF8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.3; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.05); }
+    }
+    .bg-glow-blob {
+      animation: pulseGlow 8s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="custom-scroll selection:bg-purple-600 selection:text-white">
+  <div id="root"></div>
+
+  <!-- Main React App Script -->
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+    const API_BASE_URL = window.SKILLCAMPUS_API_ORIGIN ||
+      `${window.location.protocol === "https:" ? "https:" : "http:"}//${window.location.hostname || "localhost"}:5000`;
+
+    // --- ICONS (SVG helpers) ---
+    const Icon = ({ name, className = "w-5 h-5", ...props }) => {
+      switch (name) {
+        case "book":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>;
+        case "sparkles":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg>;
+        case "refresh":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>;
+        case "search":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>;
+        case "calendar":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>;
+        case "bell":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>;
+        case "user":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>;
+        case "star":
+          return <svg className={className} fill="currentColor" viewBox="0 0 20 20" {...props}><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" /></svg>;
+        case "check":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>;
+        case "x":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>;
+        case "video":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>;
+        case "arrow-right":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>;
+        case "plus":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>;
+        case "award":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15l-2 5L9 9l11 4-5 2zm0 0l-5 5" /></svg>;
+        case "info":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
+        case "shield":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>;
+        case "message":
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>;
+        default:
+          return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}><circle cx="12" cy="12" r="10" strokeWidth="2" /></svg>;
+      }
+    };
+
+    // --- INITIAL MOCK SEED DATA ---
+    const SEED_CURRENT_USER = {
+      id: "u1",
+      name: "Aysha Khan",
+      email: "aysha@skillcampus.edu",
+      college: "National Institute of Technology",
+      major: "Computer Science & Engineering",
+      year: "3rd Year",
+      avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
+      bio: "Passionate coder who loves Python programming, backend systems, and algorithms. Looking to exchange skills to learn UI/UX design and Figma to create stunning web projects!",
+      rating: 4.95,
+      totalReviews: 14,
+      exchangesCompleted: 12,
+      badges: ["Verified Student", "Top Mentor", "Python Pro", "5+ Swaps", "Quick Responder"],
+      skillsTeaching: [
+        { id: "st-1", name: "Python Programming", category: "Programming", level: "Advanced", desc: "Core Python, Object-Oriented concepts, scripting, automation, and algorithm problem solving." },
+        { id: "st-2", name: "Data Structures & Algos", category: "Computer Science", level: "Advanced", desc: "Arrays, trees, graphs, recursion, LeetCode patterns, and interview prep." },
+        { id: "st-3", name: "REST APIs & Backend", category: "Web Dev", level: "Intermediate", desc: "Node/Express and Python backend endpoints, token auth, and relational databases." }
+      ],
+      skillsLearning: [
+        { id: "sl-1", name: "UI/UX & Figma", category: "Design", targetLevel: "Intermediate", priority: "High", goal: "Design responsive UI components, user flows, and modern design systems." },
+        { id: "sl-2", name: "Graphic Designing", category: "Design", targetLevel: "Intermediate", priority: "High", goal: "Learn vector illustrations, typography, and poster layout principles." },
+        { id: "sl-3", name: "Java Programming", category: "Programming", targetLevel: "Beginner", priority: "Medium", goal: "Understand Java syntax, JVM runtime, and Spring Boot enterprise architecture." }
+      ]
+    };
+
+    const SEED_STUDENTS = [
+      {
+        id: "u2",
+        name: "Rahul Sharma",
+        email: "rahul.design@skillcampus.edu",
+        college: "School of Planning & Architecture",
+        major: "Interaction & Industrial Design",
+        year: "3rd Year",
+        avatar: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=200&auto=format&fit=crop&q=80",
+        bio: "Design fanatic obsessed with micro-interactions and dark-mode UI. Eager to learn Python for creative coding and scripting!",
+        rating: 4.88,
+        totalReviews: 18,
+        exchangesCompleted: 16,
+        badges: ["Design Guru", "Super Responder", "Verified Student"],
+        skillsTeaching: [
+          { id: "st-201", name: "UI/UX & Figma", category: "Design", level: "Expert", desc: "End-to-end design thinking, auto-layout, interactive prototypes, and design tokens." },
+          { id: "st-202", name: "Graphic Designing", category: "Design", level: "Advanced", desc: "Photoshop manipulations, Illustrator vector graphics, and logo design." }
+        ],
+        skillsLearning: [
+          { id: "sl-201", name: "Python Programming", category: "Programming", targetLevel: "Intermediate", priority: "High", goal: "Build scripts to manipulate data and generate parametric art." },
+          { id: "sl-202", name: "Java Programming", category: "Programming", targetLevel: "Beginner", priority: "Medium", goal: "Learn Java basics for Android development." }
+        ]
+      },
+      {
+        id: "u3",
+        name: "Priya Patel",
+        email: "priya.it@skillcampus.edu",
+        college: "St. Xavier's Institute of Engineering",
+        major: "Information Technology",
+        year: "4th Year",
+        avatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=200&auto=format&fit=crop&q=80",
+        bio: "Enterprise Java and Spring Boot enthusiast. Eager to swap knowledge and learn Python for data science and AI applications!",
+        rating: 4.92,
+        totalReviews: 22,
+        exchangesCompleted: 19,
+        badges: ["Java Specialist", "Top Rated", "Verified Student"],
+        skillsTeaching: [
+          { id: "st-301", name: "Java Programming", category: "Programming", level: "Expert", desc: "Core Java, JVM internals, Collections Framework, Multithreading, and Spring Boot." },
+          { id: "st-302", name: "MySQL & Database Design", category: "Database", level: "Advanced", desc: "Complex queries, relational normalization, schema indexing, and optimization." }
+        ],
+        skillsLearning: [
+          { id: "sl-301", name: "Python Programming", category: "Programming", targetLevel: "Intermediate", priority: "High", goal: "Learn NumPy, Pandas, and scripting for modern AI data pipelines." },
+          { id: "sl-302", name: "UI/UX & Figma", category: "Design", targetLevel: "Beginner", priority: "Low", goal: "Learn to design clean internal dashboard layouts." }
+        ]
+      },
+      {
+        id: "u4",
+        name: "Karan Verma",
+        email: "karan.dev@skillcampus.edu",
+        college: "Delhi Technological University",
+        major: "Computer Engineering",
+        year: "2nd Year",
+        avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80",
+        bio: "Frontend engineer addicted to React, Tailwind, and animated UI. Looking for peer coaching on Data Structures & Algorithms!",
+        rating: 4.78,
+        totalReviews: 10,
+        exchangesCompleted: 8,
+        badges: ["React Wizard", "Rising Star", "Verified Student"],
+        skillsTeaching: [
+          { id: "st-401", name: "React & Modern Web Dev", category: "Web Dev", level: "Advanced", desc: "Hooks, state management, Tailwind CSS, clean architecture, and responsive apps." },
+          { id: "st-402", name: "JavaScript ES6+", category: "Web Dev", level: "Expert", desc: "Async/await, DOM manipulation, promises, and functional patterns." }
+        ],
+        skillsLearning: [
+          { id: "sl-401", name: "Data Structures & Algos", category: "Computer Science", targetLevel: "Intermediate", priority: "High", goal: "Crack competitive programming and binary trees." },
+          { id: "sl-402", name: "Python Programming", category: "Programming", targetLevel: "Intermediate", priority: "Medium", goal: "Learn Python syntax and automation scripts." }
+        ]
+      },
+      {
+        id: "u5",
+        name: "Ananya Sen",
+        email: "ananya.media@skillcampus.edu",
+        college: "St. Stephen's Media & Arts",
+        major: "Digital Media & Communication",
+        year: "3rd Year",
+        avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&auto=format&fit=crop&q=80",
+        bio: "Content creator and video editor. I teach Premiere Pro and motion graphics in exchange for frontend Web Development!",
+        rating: 4.89,
+        totalReviews: 12,
+        exchangesCompleted: 11,
+        badges: ["Video Maestro", "Creative Mind", "Verified Student"],
+        skillsTeaching: [
+          { id: "st-501", name: "Video Editing & After Effects", category: "Media", level: "Expert", desc: "Cinematic video editing, motion graphics, sound mixing, and transitions." },
+          { id: "st-502", name: "Public Speaking & Pitching", category: "Soft Skills", level: "Advanced", desc: "Overcoming stage fright, slide deck storytelling, and pitch delivery." }
+        ],
+        skillsLearning: [
+          { id: "sl-501", name: "React & Modern Web Dev", category: "Web Dev", targetLevel: "Beginner", priority: "High", goal: "Build my own portfolio website and interactive visual storytelling pages." }
+        ]
+      },
+      {
+        id: "u6",
+        name: "Vikram Singhania",
+        email: "vikram.ai@skillcampus.edu",
+        college: "Indian Institute of Science & Tech",
+        major: "Data Science & Statistics",
+        year: "4th Year",
+        avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&auto=format&fit=crop&q=80",
+        bio: "Data science and statistics nerd. I teach machine learning & database optimization in exchange for Graphic Design branding!",
+        rating: 4.96,
+        totalReviews: 25,
+        exchangesCompleted: 23,
+        badges: ["Math Prodigy", "Legendary Mentor", "Verified Student"],
+        skillsTeaching: [
+          { id: "st-601", name: "Data Science & Machine Learning", category: "Data Science", level: "Expert", desc: "Scikit-learn, statistical analysis, model evaluation, and linear algebra." },
+          { id: "st-602", name: "MySQL & Database Design", category: "Database", level: "Advanced", desc: "Performance tuning, indexes, triggers, and relational schemas." }
+        ],
+        skillsLearning: [
+          { id: "sl-601", name: "Graphic Designing", category: "Design", targetLevel: "Intermediate", priority: "High", goal: "Create clean figures and infographics for research publications." }
+        ]
+      }
+    ];
+
+    const SEED_SWAP_REQUESTS = [
+      {
+        id: "req-1",
+        senderId: "u2",
+        senderName: "Rahul Sharma",
+        senderAvatar: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80",
+        senderCollege: "School of Planning & Architecture",
+        receiverId: "u1",
+        receiverName: "Aysha Khan",
+        offeredSkill: "UI/UX & Figma",
+        requestedSkill: "Python Programming",
+        message: "Hey Aysha! I saw your Python background. I teach Figma design systems and auto-layout, and I'd love to swap for 2 weekly sessions of Python fundamentals!",
+        proposedSchedule: "Tuesdays & Thursdays at 5:00 PM",
+        status: "pending",
+        timestamp: "2 hours ago",
+        matchScore: 99
+      },
+      {
+        id: "req-2",
+        senderId: "u4",
+        senderName: "Karan Verma",
+        senderAvatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
+        senderCollege: "Delhi Technological University",
+        receiverId: "u1",
+        receiverName: "Aysha Khan",
+        offeredSkill: "React & Modern Web Dev",
+        requestedSkill: "Data Structures & Algos",
+        message: "Hi Aysha! Would love to swap React frontend tips for DSA tree and graph problem solving sessions before campus placements start.",
+        proposedSchedule: "Weekend mornings (10 AM)",
+        status: "accepted",
+        timestamp: "1 day ago",
+        matchScore: 92
+      },
+      {
+        id: "req-3",
+        senderId: "u1",
+        senderName: "Aysha Khan",
+        senderAvatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
+        receiverId: "u3",
+        receiverName: "Priya Patel",
+        receiverAvatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80",
+        offeredSkill: "Python Programming",
+        requestedSkill: "Java Programming",
+        message: "Hello Priya, I'd like to learn Java OOP and Spring Boot fundamentals from you, and I can teach you Python data manipulation in return!",
+        proposedSchedule: "Wednesdays at 4:00 PM",
+        status: "pending",
+        timestamp: "3 days ago",
+        matchScore: 95
+      }
+    ];
+
+    const SEED_SESSIONS = [
+      {
+        id: "ses-1",
+        title: "Python OOP & Project Setup with Rahul",
+        partnerName: "Rahul Sharma",
+        partnerAvatar: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80",
+        partnerId: "u2",
+        teachingSkill: "Python Programming",
+        learningSkill: "UI/UX & Figma",
+        date: "2026-11-15",
+        time: "16:00 - 17:30",
+        platform: "SkillCampus Live Voice",
+        meetLink: "",
+        status: "upcoming",
+        agenda: "Aysha teaches Python classes, functions, and file I/O for 45 mins. Rahul covers Figma layout grids and auto-layout frames for 45 mins."
+      },
+      {
+        id: "ses-2",
+        title: "React State Management & DSA Trees with Karan",
+        partnerName: "Karan Verma",
+        partnerAvatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
+        partnerId: "u4",
+        teachingSkill: "Data Structures & Algos",
+        learningSkill: "React & Modern Web Dev",
+        date: "2026-11-18",
+        time: "10:30 - 12:00",
+        platform: "SkillCampus Live Voice",
+        meetLink: "",
+        status: "upcoming",
+        agenda: "Solve 3 Binary Search Tree LeetCode problems, then review React custom hook architecture."
+      },
+      {
+        id: "ses-3",
+        title: "Intro to Python Scripting with Vikram",
+        partnerName: "Vikram Singhania",
+        partnerAvatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
+        partnerId: "u6",
+        teachingSkill: "Python Programming",
+        learningSkill: "MySQL & Database Design",
+        date: "2026-11-08",
+        time: "15:00 - 16:30",
+        platform: "SkillCampus Live Voice",
+        meetLink: "",
+        status: "completed",
+        agenda: "Covered Python lists, dicts, and list comprehensions. Vikram taught advanced SQL window functions."
+      }
+    ];
+
+    const SEED_REVIEWS = [
+      {
+        id: "rev-1",
+        authorName: "Rahul Sharma",
+        authorAvatar: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=100&auto=format&fit=crop&q=80",
+        authorCollege: "School of Planning & Architecture",
+        rating: 5,
+        date: "November 10, 2026",
+        skill: "Python Programming",
+        comment: "Aysha is an incredible peer mentor! She broke down Python object-oriented concepts into real-world analogies that made immediate sense. Saved me thousands of rupees on online courses!",
+        tags: ["Punctual", "Crystal Clear Explanations", "Great Exercises"]
+      },
+      {
+        id: "rev-2",
+        authorName: "Vikram Singhania",
+        authorAvatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80",
+        authorCollege: "Indian Institute of Science & Tech",
+        rating: 5,
+        date: "November 8, 2026",
+        skill: "Python Programming",
+        comment: "Super smooth skill swap session! We exchanged SQL database optimization for Python data structures. Highly recommend swapping skills with her.",
+        tags: ["Patient", "Highly Skilled", "Recommended"]
+      },
+      {
+        id: "rev-3",
+        authorName: "Priya Patel",
+        authorAvatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=100&auto=format&fit=crop&q=80",
+        authorCollege: "St. Xavier's Institute of Engineering",
+        rating: 5,
+        date: "October 29, 2026",
+        skill: "Data Structures & Algos",
+        comment: "Helped me debug a recursive binary tree problem in 15 minutes. Very encouraging and patient teacher.",
+        tags: ["Problem Solver", "Friendly"]
+      }
+    ];
+
+    const SEED_NOTIFICATIONS = [
+      { id: "notif-1", title: "New Swap Request Received!", message: "Rahul Sharma wants to swap 'UI/UX & Figma' for your 'Python Programming'.", time: "2 hours ago", read: false, type: "swap_request" },
+      { id: "notif-2", title: "Upcoming Session Reminder", message: "Session with Rahul Sharma is scheduled for tomorrow at 4:00 PM.", time: "5 hours ago", read: false, type: "session" },
+      { id: "notif-3", title: "New 5-Star Review!", message: "Rahul Sharma left you a 5-star review for Python Programming.", time: "2 days ago", read: true, type: "review" },
+      { id: "notif-4", title: "Badge Unlocked 🏆", message: "Congratulations! You earned the 'Top Mentor' badge for 10+ completed skill swaps.", time: "3 days ago", read: true, type: "badge" }
+    ];
+
+
+// Frontend-only demonstration login. Do not use real passwords or personal data.
+function AuthGate({ onLogin }) {
+  const [mode, setMode] = React.useState('login');
+  const [name, setName] = React.useState('');
+  const [college, setCollege] = React.useState('');
+  const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [error, setError] = React.useState('');
+  const [loading, setLoading] = React.useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      const normalizedEmail = email.trim().toLowerCase();
+      const isSignup = mode === 'signup';
+
+      if (isSignup && (!name.trim() || !college.trim())) {
+        throw new Error('Enter your name and college.');
+      }
+      if (isSignup && password.length < 8) {
+        throw new Error('Password must contain at least 8 characters.');
+      }
+
+      const response = await fetch(
+        isSignup
+          ? `${API_BASE_URL}/api/auth/register`
+          : `${API_BASE_URL}/api/auth/login`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            isSignup
+              ? { name: name.trim(), college: college.trim(), email: normalizedEmail, password }
+              : { email: normalizedEmail, password }
+          )
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || 'Authentication failed.');
+      }
+      if (!data.token || !data.user) {
+        throw new Error('The backend did not return the account and login token.');
+      }
+
+      onLogin({ ...data.user, token: data.token });
+    } catch (err) {
+      console.error('SkillCampus authentication error:', err);
+      setError(
+        err.message === 'Failed to fetch'
+          ? 'Cannot connect to the backend. Make sure the Node.js server is running on port 5000.'
+          : err.message
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return <div className="min-h-screen bg-[#090D16] text-white flex items-center justify-center p-5">
+    <div className="w-full max-w-md rounded-3xl border border-purple-500/30 bg-[#151827] p-8 shadow-2xl">
+      <div className="text-center mb-7">
+        <div className="inline-flex w-14 h-14 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-pink-500 text-xl font-black">SC</div>
+        <h1 className="text-3xl font-black mt-3">Skill<span className="text-purple-400">Campus</span></h1>
+        <p className="text-gray-400 text-sm mt-2">Teach what you know, learn what you don't</p>
+      </div>
+      <div className="flex rounded-xl bg-gray-900 p-1 mb-6">
+        {['login', 'signup'].map(m => (
+          <button key={m} type="button" onClick={() => { setMode(m); setError(''); }}
+            className={'w-1/2 py-2.5 rounded-lg font-semibold ' + (mode === m ? 'bg-purple-600 text-white' : 'text-gray-400')}>
+            {m === 'login' ? 'Login' : 'Sign Up'}
+          </button>
+        ))}
+      </div>
+      <form onSubmit={submit} className="space-y-4">
+        {mode === 'signup' && <>
+          <label className="block text-sm">Full Name
+            <input required value={name} onChange={e => setName(e.target.value)} placeholder="Your name"
+              className="mt-1 w-full rounded-xl bg-gray-900 border border-gray-700 p-3 text-white" />
+          </label>
+          <label className="block text-sm">College
+            <input required value={college} onChange={e => setCollege(e.target.value)} placeholder="College name"
+              className="mt-1 w-full rounded-xl bg-gray-900 border border-gray-700 p-3 text-white" />
+          </label>
+        </>}
+        <label className="block text-sm">Email
+          <input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)}
+            placeholder="student@example.com" className="mt-1 w-full rounded-xl bg-gray-900 border border-gray-700 p-3 text-white" />
+        </label>
+        <label className="block text-sm">Password
+          <input required minLength={mode === 'signup' ? 8 : 1} type="password"
+            autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+            value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter password"
+            className="mt-1 w-full rounded-xl bg-gray-900 border border-gray-700 p-3 text-white" />
+        </label>
+        {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
+        <button type="submit" disabled={loading}
+          className="w-full rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 py-3 font-bold">
+          {loading ? 'Please wait...' : mode === 'login' ? 'Login to SkillCampus' : 'Create Student Account'}
+        </button>
+      </form>
+      <p className="text-xs text-gray-500 mt-5 text-center">Student accounts are stored in the SkillCampus database.</p>
+    </div>
+  </div>;
+}
+
+function SkillCampusEntry({ AppComponent }) {
+  const [account, setAccount] = React.useState(() => {
+    try {
+      const saved = sessionStorage.getItem('skillcampus_session');
+      const user = saved ? JSON.parse(saved) : null;
+      return user && user.token && user.id ? user : null;
+    } catch (err) {
+      console.error('Could not restore SkillCampus session:', err);
+      sessionStorage.removeItem('skillcampus_session');
+      return null;
+    }
+  });
+
+  const login = (user) => {
+    localStorage.setItem('skillcampus_token', user.token);
+    sessionStorage.setItem('skillcampus_session', JSON.stringify(user));
+    setAccount(user);
+  };
+
+  const logout = () => {
+    sessionStorage.removeItem('skillcampus_session');
+    localStorage.removeItem('skillcampus_token');
+    localStorage.removeItem('skillcampus_user');
+    setAccount(null);
+  };
+
+  return account ? <>
+    <div className="fixed bottom-4 left-4 z-[100] flex items-center gap-2 rounded-xl bg-gray-900 border border-purple-500/50 px-3 py-2 text-white text-xs shadow-xl">
+      <span>Signed in: {account.name}</span>
+      <button onClick={logout} className="rounded-lg bg-purple-600 px-3 py-2 font-bold">Logout</button>
+    </div>
+    <AppComponent key={account.id} account={account} />
+  </> : <AuthGate onLogin={login} />;
+}
+
+
+// --- MAIN APP COMPONENT ---
+    function App({ account }) {
+      // LocalStorage synced state
+      const [currentUser, setCurrentUser] = useState(() => ({
+        ...SEED_CURRENT_USER,
+        ...account,
+        id: account.id,
+        name: account.name,
+        email: account.email,
+        college: account.college,
+        token: account.token,
+        skillsTeaching: [],
+        skillsLearning: []
+      }));
+
+      const [students, setStudents] = useState([]);
+      const [matches, setMatches] = useState([]);
+      const [triangularMatches, setTriangularMatches] = useState([]);
+      const [matchingLoading, setMatchingLoading] = useState(false);
+
+      const [swapRequests, setSwapRequests] = useState(() => {
+        return [];
+      });
+
+      const [sessions, setSessions] = useState([]);
+
+      const [reviews, setReviews] = useState([]);
+      const [selectedSessionRequestId, setSelectedSessionRequestId] = useState("");
+      const [roomStatus, setRoomStatus] = useState("");
+      const [roomError, setRoomError] = useState("");
+      const [microphoneEnabled, setMicrophoneEnabled] = useState(true);
+      const [microphoneDevices, setMicrophoneDevices] = useState([]);
+      const [selectedMicrophoneId, setSelectedMicrophoneId] = useState("");
+      const [audioPlaybackBlocked, setAudioPlaybackBlocked] = useState(false);
+      const [remotePeerConnected, setRemotePeerConnected] = useState(false);
+      const localStreamRef = useRef(null);
+      const peerConnectionRef = useRef(null);
+      const roomSocketRef = useRef(null);
+      const remoteAudioRef = useRef(null);
+
+      const [notifications, setNotifications] = useState(() => {
+        const saved = localStorage.getItem("skillcampus_notifs");
+        return saved ? JSON.parse(saved) : SEED_NOTIFICATIONS;
+      });
+
+      // Active view tab: 'home', 'discover', 'matching', 'requests', 'sessions', 'profile', 'guide'
+      const [activeTab, setActiveTab] = useState("home");
+      
+      // Modals
+      const [showProfileModal, setShowProfileModal] = useState(false);
+      const [showRequestModal, setShowRequestModal] = useState(false);
+      const [selectedStudentForSwap, setSelectedStudentForSwap] = useState(null);
+      const [proposalTeachingSkills, setProposalTeachingSkills] = useState([]);
+      const [showScheduleModal, setShowScheduleModal] = useState(false);
+      const [selectedSessionPartner, setSelectedSessionPartner] = useState(null);
+      const [showVirtualRoom, setShowVirtualRoom] = useState(false);
+      const [activeRoomSession, setActiveRoomSession] = useState(null);
+      const [showReviewModal, setShowReviewModal] = useState(false);
+      const [reviewTargetSession, setReviewTargetSession] = useState(null);
+      const [completingSessionId, setCompletingSessionId] = useState(null);
+      const [showAddSkillModal, setShowAddSkillModal] = useState(false);
+      const [skillModalType, setSkillModalType] = useState("teach"); // 'teach' or 'learn'
+      const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+      const [toastMessage, setToastMessage] = useState(null);
+
+      // Filters for Discover tab
+      const [searchQuery, setSearchQuery] = useState("");
+      const [selectedCategory, setSelectedCategory] = useState("All");
+
+      // Save to localStorage
+      useEffect(() => {
+        // Keep the profile cache, but never store the JWT in localStorage.
+        const { token, ...safeUser } = currentUser;
+        localStorage.setItem("skillcampus_user", JSON.stringify(safeUser));
+      }, [currentUser]);
+
+      useEffect(() => {
+        if (swapRequests.length > 0) {
+          localStorage.removeItem("skillcampus_requests");
+        }
+      }, [swapRequests]);
+
+      useEffect(() => {
+        localStorage.setItem("skillcampus_notifs", JSON.stringify(notifications));
+      }, [notifications]);
+
+      const getToken = () => currentUser.token || localStorage.getItem("skillcampus_token");
+      const getAuthHeaders = (json = false) => ({
+        ...(json ? { "Content-Type": "application/json" } : {}),
+        Authorization: `Bearer ${getToken()}`
+      });
+
+// LOAD REAL STUDENTS FROM MYSQL FOR DISCOVER PAGE
+useEffect(() => {
+  if (activeTab !== "discover") return;
+
+  const fetchDiscoverStudents = async () => {
+    try {
+      const token = getToken();
+
+      if (!token) return;
+
+      const response = await fetch(`${API_BASE_URL}/api/skills/discover`, {
+        method: "GET",
+        headers: {
+          "Authorization": `Bearer ${token}`
+        }
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Could not load students");
+      }
+
+      const mappedStudents = data.students.map(student => ({
+        ...student,
+        major: student.major || "Student",
+        avatar: student.avatar || "",
+        rating: student.rating || "New",
+        bio: student.bio || "",
+        badges: student.badges || [],
+        skillsTeaching: (student.skillsTeaching || student.skills || []).map(skill => ({
+          ...skill,
+          category: skill.category || "",
+          level: skill.level || "Beginner"
+        })),
+        skillsLearning: student.skillsLearning || []
+      }));
+
+      setStudents(mappedStudents);
+
+    } catch (error) {
+      console.error("Discover students error:", error);
+      triggerToast("Could not load students from database.");
+    }
+  };
+
+  fetchDiscoverStudents();
+}, [activeTab, currentUser.id, currentUser.token]);
+
+const fetchSmartMatches = async () => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/skills/matches`, {
+      headers: getAuthHeaders()
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Could not load smart matches");
+    }
+    setMatches(data.matches || []);
+    setTriangularMatches(data.triangularMatches || []);
+  } catch (error) {
+    console.error("Smart matching error:", error);
+    triggerToast(error.message || "Could not load smart matches.");
+  }
+};
+
+useEffect(() => {
+  if (activeTab === "matching" && currentUser.id) {
+    setMatchingLoading(true);
+    fetchSmartMatches().finally(() => setMatchingLoading(false));
+  }
+}, [activeTab, currentUser.id, currentUser.token]);
+
+const fetchSessions = async () => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/sessions`, {
+      headers: getAuthHeaders()
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Could not load sessions");
+    }
+    setSessions(data.sessions || []);
+  } catch (error) {
+    console.error("Sessions error:", error);
+    triggerToast(error.message || "Could not load sessions.");
+  }
+};
+
+const fetchProfileReviews = async () => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/reviews`, {
+      headers: getAuthHeaders()
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Could not load reviews");
+    }
+    setReviews(data.reviews || []);
+    setCurrentUser(prev => ({
+      ...prev,
+      rating: data.rating === null ? "New" : data.rating,
+      totalReviews: data.totalReviews || 0
+    }));
+  } catch (error) {
+    console.error("Reviews error:", error);
+    triggerToast(error.message || "Could not load reviews.");
+  }
+};
+
+useEffect(() => {
+  if (!currentUser.id) return;
+  fetchSessions();
+  fetchProfileReviews();
+}, [currentUser.id, currentUser.token]);
+
+// FETCH MY OWN TEACHING SKILLS
+const fetchMyTeachingSkills = async () => {
+    try {
+      const token = getToken();
+
+      if (!token) return;
+
+      const response = await fetch(`${API_BASE_URL}/api/skills/my-skills`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Could not load your skills");
+      }
+
+      setCurrentUser(prev => ({
+        ...prev,
+        skillsTeaching: data.skillsTeaching || data.skills || [],
+        skillsLearning: data.skillsLearning || []
+      }));
+      return {
+        skillsTeaching: data.skillsTeaching || data.skills || [],
+        skillsLearning: data.skillsLearning || []
+      };
+
+    } catch (error) {
+      console.error("My teaching skills error:", error);
+      triggerToast("Could not load your teaching skills.");
+      return null;
+    }
+  };
+
+useEffect(() => {
+  fetchMyTeachingSkills();
+}, [currentUser.id]);
+// FETCH SWAP REQUESTS FROM DATABASE
+// FETCH SWAP REQUESTS FROM DATABASE
+useEffect(() => {
+  const fetchSwapRequests = async () => {
+    try {
+      const token = currentUser.token || localStorage.getItem("skillcampus_token");
+
+      if (!token) return;
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/skills/requests`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Failed to load requests");
+      }
+
+      const mappedRequests = data.requests.map(req => ({
+        ...req,
+        id: Number(req.id),
+        senderId: Number(req.sender_id),
+        receiverId: Number(req.receiver_id),
+        senderName: req.sender_name,
+        receiverName: req.receiver_name,
+        offeredSkill: req.offered_skill || "Skill",
+        requestedSkill: req.requested_skill || "Skill",
+        status: req.status,
+        message: req.message || "",
+        proposedSchedule: req.preferred_schedule || "",
+        date: req.created_at
+      }));
+
+      setSwapRequests(mappedRequests);
+
+    } catch (error) {
+      console.error("Swap requests error:", error);
+      triggerToast("Unable to load database requests.");
+    }
+  };
+
+  if (currentUser.id) {
+    fetchSwapRequests();
+  }
+}, [currentUser.id, currentUser.token]);
+
+      // Confetti helper
+      const triggerCelebration = () => {
+        if (window.confetti) {
+          window.confetti({
+            particleCount: 80,
+            spread: 70,
+            origin: { y: 0.6 }
+          });
+        }
+      };
+
+      // Switch Demo User
+      const switchDemoUser = (userId) => {
+        if (userId === currentUser.id) return;
+        const allUsers = [currentUser, ...students];
+        const nextUser = allUsers.find(u => u.id === userId);
+        if (nextUser) {
+          const nextStudents = allUsers.filter(u => u.id !== userId);
+          setCurrentUser(nextUser);
+          setStudents(nextStudents);
+          triggerToast(`Switched profile to ${nextUser.name}`);
+        }
+      };
+
+      // Unread notifications count
+      const unreadCount = notifications.filter(n => !n.read).length;
+
+      // Handle Accept Swap Request
+     // Handle Accept Swap Request
+const handleAcceptRequest = async (requestId) => {
+  try {
+    const req = swapRequests.find(
+      r => Number(r.id) === Number(requestId)
+    );
+
+    if (!req) return;
+
+    const token = currentUser.token || localStorage.getItem("skillcampus_token");
+
+    if (!token) {
+      triggerToast("Please log in again.");
+      return;
+    }
+
+    // Update status in MySQL
+    const response = await fetch(
+      `${API_BASE_URL}/api/skills/requests/${requestId}`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: "accepted" })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Could not accept request");
+    }
+
+    // Update frontend request
+    setSwapRequests(prev =>
+      prev.map(r =>
+        Number(r.id) === Number(requestId)
+          ? { ...r, status: "accepted" }
+          : r
+      )
+    );
+
+    setSelectedSessionRequestId(String(req.id));
+    setShowScheduleModal(true);
+
+    // Add notification
+    const newNotif = {
+      id: `notif-${Date.now()}`,
+      title: "Swap Accepted! 🎉",
+      message: `You accepted ${req.senderName}'s request. Choose a date and time to schedule your session.`,
+      time: "Just now",
+      read: false,
+      type: "session"
+    };
+
+    setNotifications(prev => [newNotif, ...prev]);
+
+    triggerCelebration();
+    triggerToast(`Accepted swap with ${req.senderName}. Choose a session date and time.`);
+
+  } catch (error) {
+    console.error("Accept request error:", error);
+    triggerToast(error.message || "Could not accept request.");
+  }
+};
+
+      // Handle Reject Swap Request
+      const handleRejectRequest = async (requestId) => {
+  try {
+    const token = currentUser.token || localStorage.getItem("skillcampus_token");
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/skills/requests/${requestId}`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: "rejected" })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Could not decline request");
+    }
+
+    setSwapRequests(prev =>
+      prev.map(r =>
+        Number(r.id) === Number(requestId)
+          ? { ...r, status: "rejected" }
+          : r
+      )
+    );
+
+    triggerToast("Swap request declined.");
+
+  } catch (error) {
+    console.error("Reject request error:", error);
+    triggerToast(error.message);
+  }
+};
+
+      // Handle Send Swap Request
+      const openSwapRequestModal = async (student) => {
+        const skillData = await fetchMyTeachingSkills();
+        if (!skillData) return;
+        setSelectedStudentForSwap(student);
+        setProposalTeachingSkills(skillData.skillsTeaching);
+        setShowRequestModal(true);
+      };
+
+      const handleSendSwapRequest = async (formData) => {
+        try {
+          const token =
+            currentUser.token || localStorage.getItem("skillcampus_token");
+
+          if (!token) {
+            throw new Error("Please log in again.");
+          }
+
+          const receiverId = Number(selectedStudentForSwap?.id);
+          const offeredSkillId = Number(formData.offeredSkillId);
+          const requestedSkillId = Number(formData.requestedSkillId);
+
+          if (
+            !Number.isInteger(receiverId) ||
+            !Number.isInteger(offeredSkillId) ||
+            !Number.isInteger(requestedSkillId) ||
+            !proposalTeachingSkills.some(skill => Number(skill.id) === offeredSkillId) ||
+            !(selectedStudentForSwap.skillsTeaching || []).some(skill => Number(skill.id) === requestedSkillId)
+          ) {
+            throw new Error("Please select both skills.");
+          }
+
+          const response = await fetch(
+            `${API_BASE_URL}/api/skills/requests`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`
+              },
+              body: JSON.stringify({
+                receiverId,
+                offeredSkillId,
+                requestedSkillId,
+                message: formData.message || null,
+                preferredSchedule: formData.proposedSchedule || null
+              })
+            }
+          );
+
+          const data = await response.json();
+
+          if (!response.ok || !data.success) {
+            throw new Error(data.message || "Failed to send proposal.");
+          }
+
+          setSwapRequests(prev => [{
+            id: Number(data.requestId),
+            senderId: Number(currentUser.id),
+            receiverId,
+            senderName: currentUser.name,
+            receiverName: selectedStudentForSwap.name,
+            offeredSkill: proposalTeachingSkills.find(skill =>
+              Number(skill.id) === offeredSkillId
+            )?.name || "Skill",
+            requestedSkill: (selectedStudentForSwap.skillsTeaching || []).find(skill =>
+              Number(skill.id) === requestedSkillId
+            )?.name || "Skill",
+            message: formData.message || "",
+            proposedSchedule: formData.proposedSchedule || "",
+            status: "pending",
+            date: new Date().toISOString()
+          }, ...prev]);
+
+          setShowRequestModal(false);
+          triggerCelebration();
+triggerToast(`Swap request sent to ${selectedStudentForSwap.name}!`);
+
+        } catch (error) {
+          console.error("Send proposal error:", error);
+          triggerToast(error.message || "Could not send proposal.");
+        }
+      };
+
+      const openScheduleModal = (requestId) => {
+        const acceptedRequests = swapRequests.filter(request => request.status === "accepted");
+        if (!acceptedRequests.length) {
+          triggerToast("Accept a skill swap proposal before scheduling a session.");
+          return;
+        }
+        setSelectedSessionRequestId(String(requestId || acceptedRequests[0].id));
+        setShowScheduleModal(true);
+      };
+
+      // Handle Schedule Session
+      const handleScheduleSession = async (sessionData) => {
+        try {
+          const token = getToken();
+          if (!token) throw new Error("Please log in again.");
+
+          const response = await fetch(`${API_BASE_URL}/api/sessions`, {
+            method: "POST",
+            headers: getAuthHeaders(true),
+            body: JSON.stringify(sessionData)
+          });
+          const data = await response.json();
+          if (!response.ok || !data.success) {
+            throw new Error(data.message || "Could not schedule session");
+          }
+
+          setShowScheduleModal(false);
+          await fetchSessions();
+          triggerToast("Session successfully scheduled for both participants.");
+        } catch (error) {
+          console.error("Schedule session error:", error);
+          triggerToast(error.message || "Could not schedule session.");
+        }
+      };
+
+      // Handle Add Skill (Teach / Learn) and save both lists to MySQL
+      const handleAddSkill = async (skillData) => {
+        const newSkill = skillModalType === "teach"
+          ? {
+              id: `st-${Date.now()}`,
+              name: skillData.name.trim(),
+              category: skillData.category,
+              level: skillData.level,
+              desc: skillData.desc
+            }
+          : {
+              id: `sl-${Date.now()}`,
+              name: skillData.name.trim(),
+              category: skillData.category,
+              targetLevel: skillData.level,
+              priority: skillData.priority || "High",
+              goal: skillData.desc
+            };
+
+        const updatedTeaching = skillModalType === "teach"
+          ? [...(currentUser.skillsTeaching || []), newSkill]
+          : (currentUser.skillsTeaching || []);
+        const updatedLearning = skillModalType === "learn"
+          ? [...(currentUser.skillsLearning || []), newSkill]
+          : (currentUser.skillsLearning || []);
+
+        try {
+          const token = currentUser.token || localStorage.getItem("skillcampus_token");
+          if (!token) {
+            triggerToast("Your login session has expired. Please log in again.");
+            return;
+          }
+
+          const response = await fetch(`${API_BASE_URL}/api/skills/save`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              skillsTeaching: updatedTeaching,
+              skillsLearning: updatedLearning
+            })
+          });
+
+          const data = await response.json();
+          if (!response.ok || !data.success) {
+            throw new Error(data.message || "Could not save skills.");
+          }
+
+          setCurrentUser(prev => ({
+            ...prev,
+            skillsTeaching: updatedTeaching,
+            skillsLearning: updatedLearning
+          }));
+          await fetchSmartMatches();
+          setShowAddSkillModal(false);
+          triggerToast("Skills saved successfully!");
+        } catch (error) {
+          console.error("Save skills error:", error);
+          triggerToast(error.message || "Backend connection failed.");
+        }
+      };
+
+      // Delete Skill and synchronize the updated lists with MySQL
+      const handleDeleteSkill = async (type, skillId) => {
+        const updatedTeaching = type === "teach"
+          ? (currentUser.skillsTeaching || []).filter(s => s.id !== skillId)
+          : (currentUser.skillsTeaching || []);
+        const updatedLearning = type === "learn"
+          ? (currentUser.skillsLearning || []).filter(s => s.id !== skillId)
+          : (currentUser.skillsLearning || []);
+
+        try {
+          const token = currentUser.token || localStorage.getItem("skillcampus_token");
+          if (!token) throw new Error("Your login session has expired. Please log in again.");
+
+          const response = await fetch(`${API_BASE_URL}/api/skills/save`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              skillsTeaching: updatedTeaching,
+              skillsLearning: updatedLearning
+            })
+          });
+          const data = await response.json();
+          if (!response.ok || !data.success) {
+            throw new Error(data.message || "Could not update skills in the database.");
+          }
+
+          setCurrentUser(prev => ({
+            ...prev,
+            skillsTeaching: updatedTeaching,
+            skillsLearning: updatedLearning
+          }));
+          await fetchSmartMatches();
+          triggerToast(type === "teach" ? "Teaching skill removed and saved." : "Learning goal removed and saved.");
+        } catch (error) {
+          console.error("Delete skill error:", error);
+          triggerToast(error.message || "Could not connect to the backend.");
+        }
+      };
+
+      const openReviewForSession = async (session) => {
+        if (!session || completingSessionId === session.id) return false;
+
+        setCompletingSessionId(session.id);
+        try {
+          if (session.status !== "completed") {
+            const response = await fetch(
+              `${API_BASE_URL}/api/sessions/${session.id}/complete`,
+              { method: "PATCH", headers: getAuthHeaders() }
+            );
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+              throw new Error(data.message || "Could not complete session");
+            }
+          }
+          await fetchSessions();
+          setReviewTargetSession({ ...session, status: "completed" });
+          setShowReviewModal(true);
+          return true;
+        } catch (error) {
+          console.error("Complete session error:", error);
+          triggerToast(error.message || "Could not complete session.");
+          return false;
+        } finally {
+          setCompletingSessionId(null);
+        }
+      };
+
+      const handleSubmitReview = async (reviewData) => {
+        try {
+          if (!reviewTargetSession || reviewTargetSession.reviewedByMe) {
+            throw new Error("This session has already been reviewed.");
+          }
+          const response = await fetch(`${API_BASE_URL}/api/reviews`, {
+            method: "POST",
+            headers: getAuthHeaders(true),
+            body: JSON.stringify({
+              sessionId: Number(reviewTargetSession.id),
+              rating: Number(reviewData.rating),
+              comment: reviewData.comment
+            })
+          });
+          const data = await response.json();
+          if (!response.ok || !data.success) {
+            throw new Error(data.message || "Could not submit review");
+          }
+
+          setShowReviewModal(false);
+          await Promise.all([fetchProfileReviews(), fetchSessions()]);
+          triggerCelebration();
+          triggerToast("Review & rating submitted successfully!");
+        } catch (error) {
+          console.error("Submit review error:", error);
+          triggerToast(error.message || "Could not submit review.");
+        }
+      };
+
+      const refreshMicrophoneDevices = async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+          throw new Error("This browser cannot list microphone devices.");
+        }
+
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const microphones = devices
+          .filter(device => device.kind === "audioinput")
+          .map((device, index) => ({
+            deviceId: device.deviceId,
+            label: device.label || `Microphone ${index + 1}`
+          }));
+        setMicrophoneDevices(microphones);
+        return microphones;
+      };
+
+      const microphoneErrorMessage = (error, selectedDevice = false) => {
+        const messages = {
+          NotAllowedError: "Microphone permission was denied. Allow microphone access for this site in your browser settings, then rejoin.",
+          SecurityError: "Microphone access is blocked. Open SkillCampus on HTTPS or localhost and allow microphone access.",
+          NotFoundError: selectedDevice
+            ? "The selected microphone is no longer available. Choose another microphone."
+            : "No microphone was detected. Connect or enable a microphone, then rejoin.",
+          DevicesNotFoundError: "No microphone was detected. Connect or enable a microphone, then rejoin.",
+          NotReadableError: "The microphone is busy or unavailable. Close other apps using it and try again.",
+          OverconstrainedError: "The selected microphone is unavailable. Choose another microphone.",
+          ConstraintNotSatisfiedError: "The selected microphone is unavailable. Choose another microphone.",
+          AbortError: "The microphone could not be started. Check the device connection and try again."
+        };
+        return messages[error.name] || error.message || "Could not access the microphone.";
+      };
+
+      const handleMicrophoneChange = async event => {
+        const deviceId = event.target.value;
+        let replacementStream;
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error("This browser does not support microphone access.");
+          }
+
+          const audio = {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          };
+          if (deviceId) audio.deviceId = { exact: deviceId };
+          replacementStream = await navigator.mediaDevices.getUserMedia({
+            audio,
+            video: false
+          });
+
+          const [replacementTrack] = replacementStream.getAudioTracks();
+          if (!replacementTrack) {
+            throw new Error("The selected device did not provide an audio track.");
+          }
+
+          const audioSender = peerConnectionRef.current
+            ?.getSenders()
+            .find(sender => sender.track && sender.track.kind === "audio");
+          if (!audioSender) {
+            throw new Error("The voice connection is not ready yet. Please try selecting the microphone again.");
+          }
+
+          replacementTrack.enabled = microphoneEnabled;
+          await audioSender.replaceTrack(replacementTrack);
+          const previousStream = localStreamRef.current;
+          localStreamRef.current = replacementStream;
+          replacementStream = null;
+          if (previousStream) {
+            previousStream.getTracks().forEach(track => track.stop());
+          }
+
+          setSelectedMicrophoneId(deviceId);
+          setRoomError("");
+          setRoomStatus(deviceId ? "Microphone changed." : "Using the system-default microphone.");
+          await refreshMicrophoneDevices();
+        } catch (error) {
+          if (replacementStream) {
+            replacementStream.getTracks().forEach(track => track.stop());
+          }
+          console.error("Change microphone error:", error);
+          setRoomError(microphoneErrorMessage(error, Boolean(deviceId)));
+        }
+      };
+
+      const closeRoomConnections = () => {
+        if (roomSocketRef.current) {
+          roomSocketRef.current.close(1000, "Leaving room");
+          roomSocketRef.current = null;
+        }
+        if (peerConnectionRef.current) {
+          peerConnectionRef.current.close();
+          peerConnectionRef.current = null;
+        }
+        if (localStreamRef.current) {
+          localStreamRef.current.getTracks().forEach(track => track.stop());
+          localStreamRef.current = null;
+        }
+        if (remoteAudioRef.current) {
+          remoteAudioRef.current.srcObject = null;
+        }
+        setRemotePeerConnected(false);
+        setMicrophoneEnabled(true);
+        setMicrophoneDevices([]);
+        setSelectedMicrophoneId("");
+        setAudioPlaybackBlocked(false);
+      };
+
+      const leaveVirtualRoom = () => {
+        closeRoomConnections();
+        setShowVirtualRoom(false);
+        setRoomStatus("");
+        setRoomError("");
+      };
+
+      useEffect(() => {
+        if (!showVirtualRoom || !activeRoomSession) return undefined;
+
+        let cancelled = false;
+        const pendingCandidates = [];
+        let socket;
+        let onDeviceChange;
+
+        const connect = async () => {
+          try {
+            const isLocalhost = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+            if (!window.isSecureContext && !isLocalhost) {
+              throw new Error("Microphone access requires HTTPS or localhost. Open SkillCampus over a secure connection.");
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+              throw new Error("This browser does not support microphone access. Try a current version of Chrome, Edge, Firefox, or Safari.");
+            }
+            if (!window.RTCPeerConnection || !window.WebSocket) {
+              throw new Error("This browser does not support live voice sessions. Try a current version of Chrome, Edge, Firefox, or Safari.");
+            }
+
+            const audio = {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true
+            };
+            if (selectedMicrophoneId) audio.deviceId = { exact: selectedMicrophoneId };
+
+            const stream = await navigator.mediaDevices.getUserMedia({
+              audio,
+              video: false
+            });
+            if (cancelled) {
+              stream.getTracks().forEach(track => track.stop());
+              return;
+            }
+            localStreamRef.current = stream;
+            const [microphoneTrack] = stream.getAudioTracks();
+            if (!microphoneTrack) {
+              throw new Error("The browser opened the microphone but did not provide an audio track.");
+            }
+            setMicrophoneEnabled(true);
+            microphoneTrack.onended = () => {
+              if (!cancelled && localStreamRef.current?.getAudioTracks().includes(microphoneTrack)) {
+                setMicrophoneEnabled(false);
+                setRoomError("The microphone was disconnected. Reconnect it and rejoin the session.");
+              }
+            };
+            try {
+              const devices = await refreshMicrophoneDevices();
+              const activeDeviceId = microphoneTrack.getSettings
+                ? microphoneTrack.getSettings().deviceId
+                : "";
+              if (activeDeviceId && devices.some(device => device.deviceId === activeDeviceId)) {
+                setSelectedMicrophoneId(activeDeviceId);
+              }
+            } catch (error) {
+              console.error("List microphone devices error:", error);
+              setRoomError("Microphone is active, but the device list could not be loaded. You can continue using the default microphone.");
+            }
+
+            onDeviceChange = () => {
+              refreshMicrophoneDevices().catch(error => {
+                console.error("Refresh microphone devices error:", error);
+                setRoomError("Could not refresh the microphone list. Rejoin to retry device detection.");
+              });
+            };
+            navigator.mediaDevices.addEventListener?.("devicechange", onDeviceChange);
+
+            const createPeerConnection = () => {
+              if (peerConnectionRef.current && peerConnectionRef.current.signalingState !== "closed") {
+                return peerConnectionRef.current;
+              }
+              const peerConnection = new RTCPeerConnection({
+                iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+              });
+              peerConnectionRef.current = peerConnection;
+              const activeStream = localStreamRef.current;
+              if (!activeStream || !activeStream.getAudioTracks().length) {
+                throw new Error("The microphone stream is no longer available. Rejoin the session.");
+              }
+              activeStream.getAudioTracks().forEach(track => peerConnection.addTrack(track, activeStream));
+              peerConnection.onicecandidate = event => {
+                if (event.candidate && socket && socket.readyState === WebSocket.OPEN) {
+                  socket.send(JSON.stringify({ type: "ice-candidate", data: event.candidate }));
+                }
+              };
+              peerConnection.ontrack = event => {
+                if (remoteAudioRef.current && event.streams[0]) {
+                  remoteAudioRef.current.srcObject = event.streams[0];
+                  remoteAudioRef.current.play().catch(() => {
+                    setAudioPlaybackBlocked(true);
+                    setRoomStatus("Your browser blocked incoming audio playback. Select Enable Partner Audio below.");
+                  });
+                }
+                setAudioPlaybackBlocked(false);
+                setRemotePeerConnected(true);
+                setRoomError("");
+                setRoomStatus(`Live audio connected with ${activeRoomSession.partnerName}.`);
+              };
+              peerConnection.onconnectionstatechange = () => {
+                if (peerConnection.connectionState === "connected") {
+                  setRemotePeerConnected(true);
+                  setRoomError("");
+                  setRoomStatus(`Live audio connected with ${activeRoomSession.partnerName}.`);
+                } else if (peerConnection.connectionState === "failed") {
+                  setRoomError("Voice connection failed. Check your network and microphone, then rejoin. Some networks require a TURN relay.");
+                  setRemotePeerConnected(false);
+                } else if (peerConnection.connectionState === "disconnected") {
+                  setRoomStatus("Voice connection interrupted; attempting to reconnect...");
+                  setRemotePeerConnected(false);
+                }
+              };
+              return peerConnection;
+            };
+
+            const applyRemoteDescription = async (peerConnection, description) => {
+              await peerConnection.setRemoteDescription(description);
+              while (pendingCandidates.length) {
+                await peerConnection.addIceCandidate(pendingCandidates.shift());
+              }
+            };
+
+            const sendSignal = (type, data) => {
+              if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ type, data }));
+              }
+            };
+
+            createPeerConnection();
+            const roomUrl = new URL(`${API_BASE_URL}/api/rooms`);
+            roomUrl.protocol = roomUrl.protocol === "https:" ? "wss:" : "ws:";
+            roomUrl.searchParams.set("sessionId", activeRoomSession.id);
+            socket = new WebSocket(roomUrl);
+            roomSocketRef.current = socket;
+
+            socket.onopen = () => {
+              socket.send(JSON.stringify({ type: "authenticate", token: getToken() }));
+              setRoomStatus("Authenticating with the room server...");
+            };
+            socket.onmessage = async event => {
+              try {
+                const message = JSON.parse(event.data);
+                const peerConnection = createPeerConnection();
+                if (message.type === "ready") {
+                  setRemotePeerConnected(false);
+                  setRoomStatus(message.peerConnected
+                    ? "Your partner is in the room. Establishing live audio..."
+                    : "Room connected. Waiting for your session partner...");
+                } else if (message.type === "peer-joined") {
+                  setRemotePeerConnected(false);
+                  setRoomStatus("Your partner joined. Establishing live audio...");
+                  if (Number(currentUser.id) < Number(activeRoomSession.partnerId) &&
+                      peerConnection.signalingState === "stable") {
+                    const offer = await peerConnection.createOffer();
+                    await peerConnection.setLocalDescription(offer);
+                    sendSignal("offer", peerConnection.localDescription);
+                  }
+                } else if (message.type === "offer") {
+                  await applyRemoteDescription(peerConnection, message.data);
+                  const answer = await peerConnection.createAnswer();
+                  await peerConnection.setLocalDescription(answer);
+                  sendSignal("answer", peerConnection.localDescription);
+                } else if (message.type === "answer") {
+                  await applyRemoteDescription(peerConnection, message.data);
+                } else if (message.type === "ice-candidate") {
+                  if (peerConnection.remoteDescription) {
+                    await peerConnection.addIceCandidate(message.data);
+                  } else {
+                    pendingCandidates.push(message.data);
+                  }
+                } else if (message.type === "peer-left") {
+                  setRemotePeerConnected(false);
+                  setRoomStatus("Your partner left the room.");
+                  if (remoteAudioRef.current) remoteAudioRef.current.srcObject = null;
+                  if (peerConnectionRef.current) {
+                    peerConnectionRef.current.close();
+                    peerConnectionRef.current = null;
+                  }
+                } else if (message.type === "error") {
+                  setRoomError(message.message || "Room signaling failed.");
+                }
+              } catch (error) {
+                console.error("Room signaling error:", error);
+                setRoomError("Could not establish the voice connection.");
+              }
+            };
+            socket.onerror = () => setRoomError("Could not connect to the room signaling server.");
+            socket.onclose = event => {
+              if (!cancelled && event.code !== 1000) {
+                setRoomError("Room connection closed. Please leave and rejoin.");
+              }
+            };
+          } catch (error) {
+            console.error("Join virtual room error:", error);
+            if (onDeviceChange) {
+              navigator.mediaDevices?.removeEventListener?.("devicechange", onDeviceChange);
+            }
+            closeRoomConnections();
+            setRoomError(microphoneErrorMessage(error, Boolean(selectedMicrophoneId)));
+          }
+        };
+
+        connect();
+        return () => {
+          cancelled = true;
+          if (onDeviceChange) {
+            navigator.mediaDevices?.removeEventListener?.("devicechange", onDeviceChange);
+          }
+          closeRoomConnections();
+        };
+      }, [showVirtualRoom, activeRoomSession && activeRoomSession.id]);
+
+      // Reset Demo Data
+      const resetDemoData = async () => {
+        await Promise.all([
+          fetchMyTeachingSkills(),
+          fetchSmartMatches(),
+          fetchSessions(),
+          fetchProfileReviews()
+        ]);
+        triggerToast("Reloaded saved data from SkillCampus.");
+      };
+
+      const selectedScheduleRequest = swapRequests.find(request =>
+        String(request.id) === selectedSessionRequestId &&
+        request.status === "accepted"
+      );
+      const currentUserIsProposalSender = selectedScheduleRequest &&
+        Number(selectedScheduleRequest.senderId) === Number(currentUser.id);
+      const scheduleTeachingSkill = selectedScheduleRequest
+        ? (currentUserIsProposalSender ? selectedScheduleRequest.offeredSkill : selectedScheduleRequest.requestedSkill)
+        : "";
+      const scheduleLearningSkill = selectedScheduleRequest
+        ? (currentUserIsProposalSender ? selectedScheduleRequest.requestedSkill : selectedScheduleRequest.offeredSkill)
+        : "";
+
+      return (
+        <div className="min-h-screen flex flex-col bg-[#090D16] text-gray-100 relative">
+          {/* Subtle Ambient Background Glows */}
+          <div className="fixed top-[-100px] left-1/4 w-[500px] h-[500px] bg-purple-600/15 rounded-full blur-[140px] pointer-events-none bg-glow-blob"></div>
+          <div className="fixed bottom-[-100px] right-1/4 w-[500px] h-[500px] bg-blue-600/15 rounded-full blur-[140px] pointer-events-none bg-glow-blob" style={{ animationDelay: '4s' }}></div>
+
+          {/* Toast Notification */}
+          {toastMessage && (
+            <div className="fixed bottom-6 right-6 z-50 flex items-center space-x-3 bg-gray-900/95 border border-purple-500/50 text-white px-5 py-3.5 rounded-xl shadow-2xl backdrop-blur-md animate-bounce">
+              <span className="flex h-3 w-3 relative">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-purple-500"></span>
+              </span>
+              <span className="text-sm font-medium">{toastMessage}</span>
+            </div>
+          )}
+
+          {/* TOP NAVIGATION */}
+          <header className="sticky top-0 z-40 glass-nav">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+              
+              {/* Brand Logo */}
+              <div 
+                className="flex items-center space-x-3 cursor-pointer group"
+                onClick={() => setActiveTab("home")}
+              >
+                <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-purple-600 via-indigo-600 to-pink-500 flex items-center justify-center shadow-lg shadow-purple-500/25 group-hover:scale-105 transition-transform">
+                  <Icon name="book" className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <div className="flex items-center space-x-2">
+                    <span className="text-2xl font-extrabold tracking-tight text-white">Skill<span className="text-purple-400">Campus</span></span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-purple-900/60 text-purple-300 border border-purple-700/50">Peer Exchange</span>
+                  </div>
+                  <p className="text-xs text-gray-400 hidden sm:block">Teach what you know, learn what you don't</p>
+                </div>
+              </div>
+
+              {/* Navigation Links */}
+              <nav className="hidden md:flex items-center space-x-1 lg:space-x-2">
+                {[
+                  { id: "home", label: "Home", icon: "book" },
+                  { id: "discover", label: "Discover Skills", icon: "search" },
+                  { id: "matching", label: "Smart Matching", icon: "sparkles", badge: "Smart" },
+                  { id: "requests", label: "Swap Requests", icon: "refresh", badge: swapRequests.filter(r => r.receiverId === currentUser.id && r.status === "pending").length },
+                  { id: "sessions", label: "Sessions", icon: "calendar", badge: sessions.filter(s => s.status === "upcoming").length },
+                  { id: "reviews", label: "Reviews", icon: "star" },
+                  { id: "guide", label: "Project Guide / Viva", icon: "info", highlight: true }
+                ].map(item => {
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveTab(item.id)}
+                      className={`relative px-3 py-2 rounded-lg text-sm font-medium transition-all flex items-center space-x-1.5 ${
+                        isActive 
+                          ? "bg-purple-600/20 text-purple-300 border border-purple-500/30" 
+                          : item.highlight
+                            ? "text-cyan-400 hover:bg-cyan-950/30 border border-cyan-800/40"
+                            : "text-gray-300 hover:text-white hover:bg-gray-800/50"
+                      }`}
+                    >
+                      <Icon name={item.icon} className="w-4 h-4" />
+                      <span>{item.label}</span>
+                      {item.badge !== undefined && item.badge !== 0 && (
+                        <span className={`ml-1 text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+                          typeof item.badge === "string" 
+                            ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white" 
+                            : "bg-purple-500 text-white"
+                        }`}>
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {/* Right Side Actions: Demo User Switcher, Notifications, Current Profile */}
+              <div className="flex items-center space-x-3">
+                
+                {/* Switch Demo User Dropdown */}
+                <div className="relative group hidden sm:block">
+                  <button className="px-2.5 py-1.5 rounded-lg bg-gray-800/80 hover:bg-gray-700/80 border border-gray-700/60 text-xs text-gray-300 flex items-center space-x-1.5">
+                    <span>Switch Role</span>
+                    <svg className="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                  </button>
+                  <div className="absolute right-0 mt-2 w-56 glass-card rounded-xl shadow-2xl p-2 hidden group-hover:block z-50 border border-gray-700">
+                    <p className="text-[10px] uppercase font-bold text-gray-400 px-2 py-1">View App As Student:</p>
+                    {[currentUser, ...students].slice(0, 4).map(u => (
+                      <button
+                        key={u.id}
+                        onClick={() => switchDemoUser(u.id)}
+                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center space-x-2 hover:bg-purple-900/40 ${u.id === currentUser.id ? 'bg-purple-900/30 text-purple-300 font-semibold' : 'text-gray-300'}`}
+                      >
+                        <img src={u.avatar} className="w-5 h-5 rounded-full object-cover" />
+                        <span className="truncate">{u.name} ({u.skillsTeaching[0]?.name.split(' ')[0]})</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Notifications Bell */}
+                <div className="relative">
+                  <button
+                    onClick={() => setShowNotifDropdown(!showNotifDropdown)}
+                    className="relative p-2 rounded-xl bg-gray-800/60 hover:bg-gray-700/60 border border-gray-700/60 text-gray-300 transition-colors"
+                    title="Notifications"
+                  >
+                    <Icon name="bell" className="w-5 h-5" />
+                    {unreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-pink-500 text-[10px] font-bold text-white flex items-center justify-center animate-pulse">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Notifications Popover */}
+                  {showNotifDropdown && (
+                    <div className="absolute right-0 mt-3 w-80 sm:w-96 glass-card rounded-2xl shadow-2xl p-4 z-50 border border-gray-700">
+                      <div className="flex items-center justify-between pb-3 border-b border-gray-800">
+                        <div className="flex items-center space-x-2">
+                          <h4 className="font-bold text-white text-sm">Notifications</h4>
+                          <span className="px-1.5 py-0.5 rounded-full bg-purple-900/60 text-purple-300 text-xs font-semibold">{notifications.length}</span>
+                        </div>
+                        <button
+                          onClick={() => setNotifications(prev => prev.map(n => ({ ...n, read: true })))}
+                          className="text-xs text-purple-400 hover:text-purple-300"
+                        >
+                          Mark all as read
+                        </button>
+                      </div>
+                      <div className="mt-3 space-y-2 max-h-80 overflow-y-auto custom-scroll">
+                        {notifications.length === 0 ? (
+                          <p className="text-xs text-gray-400 text-center py-4">No notifications yet</p>
+                        ) : (
+                          notifications.map(notif => (
+                            <div 
+                              key={notif.id}
+                              onClick={() => {
+                                setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, read: true } : n));
+                                if (notif.type === "swap_request") setActiveTab("requests");
+                                if (notif.type === "session") setActiveTab("sessions");
+                                if (notif.type === "review") setActiveTab("reviews");
+                                setShowNotifDropdown(false);
+                              }}
+                              className={`p-2.5 rounded-xl text-left cursor-pointer transition-colors ${notif.read ? 'bg-gray-800/30' : 'bg-purple-950/40 border border-purple-500/30'}`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-semibold text-xs text-white">{notif.title}</span>
+                                <span className="text-[10px] text-gray-400">{notif.time}</span>
+                              </div>
+                              <p className="text-xs text-gray-300 mt-1 line-clamp-2">{notif.message}</p>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Current User Pill */}
+                <button
+                  onClick={() => setShowProfileModal(true)}
+                  className="flex items-center space-x-2.5 p-1.5 pr-3 rounded-full bg-gradient-to-r from-gray-800 to-gray-900 border border-gray-700/70 hover:border-purple-500/50 transition-all group"
+                >
+                  <img src={currentUser.avatar} alt={currentUser.name} className="w-8 h-8 rounded-full object-cover border border-purple-400/40 group-hover:scale-105 transition-transform" />
+                  <div className="text-left hidden lg:block">
+                    <p className="text-xs font-bold text-white group-hover:text-purple-300 leading-tight">{currentUser.name}</p>
+                    <p className="text-[10px] text-gray-400">{currentUser.college.split(' ')[0]}</p>
+                  </div>
+                </button>
+              </div>
+
+            </div>
+
+            {/* Mobile Navigation bar */}
+            <div className="md:hidden flex items-center justify-around py-2 border-t border-gray-800/70 bg-gray-900/90 overflow-x-auto text-xs px-2">
+              <button onClick={() => setActiveTab("home")} className={`px-2 py-1 rounded ${activeTab === 'home' ? 'text-purple-400 font-bold' : 'text-gray-400'}`}>Home</button>
+              <button onClick={() => setActiveTab("discover")} className={`px-2 py-1 rounded ${activeTab === 'discover' ? 'text-purple-400 font-bold' : 'text-gray-400'}`}>Discover</button>
+              <button onClick={() => setActiveTab("matching")} className={`px-2 py-1 rounded ${activeTab === 'matching' ? 'text-purple-400 font-bold' : 'text-gray-400'}`}>Matching</button>
+              <button onClick={() => setActiveTab("requests")} className={`px-2 py-1 rounded ${activeTab === 'requests' ? 'text-purple-400 font-bold' : 'text-gray-400'}`}>Requests ({swapRequests.filter(r => r.status==='pending').length})</button>
+              <button onClick={() => setActiveTab("sessions")} className={`px-2 py-1 rounded ${activeTab === 'sessions' ? 'text-purple-400 font-bold' : 'text-gray-400'}`}>Sessions</button>
+              <button onClick={() => setActiveTab("guide")} className={`px-2 py-1 rounded ${activeTab === 'guide' ? 'text-cyan-400 font-bold' : 'text-gray-400'}`}>Guide</button>
+            </div>
+          </header>
+
+          {/* MAIN CONTENT AREA */}
+          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            
+            {/* VIEW 1: HOME & OVERVIEW */}
+            {activeTab === "home" && (
+              <div className="space-y-12">
+                
+                {/* Hero Banner */}
+                <div className="relative rounded-3xl overflow-hidden glass-card p-8 sm:p-12 border border-purple-500/20">
+                  <div className="absolute -right-20 -top-20 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                  
+                  <div className="max-w-3xl space-y-6">
+                    <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-purple-900/50 border border-purple-500/40 text-purple-300 text-xs font-semibold">
+                      <Icon name="sparkles" className="w-3.5 h-3.5" />
+                      <span>The Peer-to-Peer College Skill Exchange Platform</span>
+                    </div>
+
+                    <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-tight">
+                      Teach what you know. <br />
+                      <span className="gradient-text">Learn what you don't.</span>
+                    </h1>
+
+                    <p className="text-lg text-gray-300 leading-relaxed">
+                      Connect with fellow college students to trade knowledge 1-on-1 for free. 
+                      Trade Python coding for UI/UX design, Java for React, or Video Editing for Data Science. 
+                      No expensive bootcamps or tutors required!
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-4 pt-2">
+                      <button
+                        onClick={() => setActiveTab("matching")}
+                        className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 font-bold text-white shadow-lg shadow-purple-600/30 flex items-center space-x-2 transform hover:-translate-y-0.5 transition-all"
+                      >
+                        <Icon name="sparkles" className="w-5 h-5" />
+                        <span>Find Smart Matches</span>
+                      </button>
+
+                      <button
+                        onClick={() => setActiveTab("discover")}
+                        className="px-6 py-3.5 rounded-xl bg-gray-800/80 hover:bg-gray-700/80 border border-gray-700 font-semibold text-gray-200 flex items-center space-x-2 transition-all"
+                      >
+                        <Icon name="search" className="w-5 h-5 text-gray-400" />
+                        <span>Explore Campus Skills</span>
+                      </button>
+
+                      <button
+                        onClick={() => setShowProfileModal(true)}
+                        className="px-5 py-3.5 rounded-xl bg-purple-950/40 hover:bg-purple-900/40 border border-purple-800/40 text-purple-300 text-sm font-semibold flex items-center space-x-1.5"
+                      >
+                        <Icon name="user" className="w-4 h-4" />
+                        <span>Manage My Skills</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Live Platform Stats */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-12 pt-8 border-t border-gray-800/80">
+                    <div>
+                      <p className="text-3xl font-extrabold text-white">1,420+</p>
+                      <p className="text-xs text-gray-400 uppercase tracking-wider mt-1">Active Students</p>
+                    </div>
+                    <div>
+                      <p className="text-3xl font-extrabold text-purple-400">3,890+</p>
+                      <p className="text-xs text-gray-400 uppercase tracking-wider mt-1">Skills Exchanged</p>
+                    </div>
+                    <div>
+                      <p className="text-3xl font-extrabold text-pink-400">45+</p>
+                      <p className="text-xs text-gray-400 uppercase tracking-wider mt-1">Colleges Connected</p>
+                    </div>
+                    <div>
+                      <p className="text-3xl font-extrabold text-emerald-400">$0</p>
+                      <p className="text-xs text-gray-400 uppercase tracking-wider mt-1">Cost to Students</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* HOW IT WORKS (Visual Workflow from Slide 3) */}
+                <div className="space-y-6">
+                  <div className="text-center max-w-2xl mx-auto space-y-2">
+                    <span className="px-3 py-1 rounded-full bg-indigo-900/40 text-indigo-300 border border-indigo-700/40 text-xs font-semibold uppercase tracking-wider">Process Flow</span>
+                    <h2 className="text-3xl font-extrabold text-white">How SkillCampus Works</h2>
+                    <p className="text-sm text-gray-400">A seamless 8-step peer exchange pipeline designed specifically for university students.</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    {[
+                      { step: 1, title: "Register & Profile", desc: "Create your student account with college credentials and academic major.", icon: "user", color: "from-purple-500 to-indigo-500" },
+                      { step: 2, title: "List Skills", desc: "Select skills you can teach and skills you are eager to learn.", icon: "book", color: "from-indigo-500 to-blue-500" },
+                      { step: 3, title: "Smart Match", desc: "Our algorithm finds direct 1-to-1 and multi-way complementary matches.", icon: "sparkles", color: "from-pink-500 to-purple-500" },
+                      { step: 4, title: "Send Swap Request", desc: "Send personalized exchange proposals and set mutual learning goals.", icon: "refresh", color: "from-blue-500 to-cyan-500" },
+                      { step: 5, title: "Accept & Connect", desc: "Accept incoming requests from compatible campus peers.", icon: "check", color: "from-emerald-500 to-teal-500" },
+                      { step: 6, title: "Schedule Session", desc: "Pick a date and time for your integrated SkillCampus live voice room.", icon: "calendar", color: "from-amber-500 to-orange-500" },
+                      { step: 7, title: "Live Learning", desc: "Teach your half, learn your half, and share code or design files.", icon: "video", color: "from-indigo-500 to-purple-500" },
+                      { step: 8, title: "Rate & Badges", desc: "Give peer ratings and reviews to build verified campus credibility.", icon: "star", color: "from-yellow-400 to-pink-500" }
+                    ].map(item => (
+                      <div key={item.step} className="glass-card rounded-2xl p-6 relative group hover:border-purple-500/50 transition-all">
+                        <div className="flex items-center justify-between mb-4">
+                          <span className={`w-8 h-8 rounded-full bg-gradient-to-r ${item.color} text-white font-bold text-xs flex items-center justify-center shadow-md`}>
+                            {item.step}
+                          </span>
+                          <Icon name={item.icon} className="w-5 h-5 text-gray-400 group-hover:text-purple-400 transition-colors" />
+                        </div>
+                        <h3 className="font-bold text-white text-base mb-1.5">{item.title}</h3>
+                        <p className="text-xs text-gray-400 leading-relaxed">{item.desc}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* REAL-WORLD EXAMPLE SPOTLIGHT (Slide 1 & Slide 6 Interactive) */}
+                <div className="glass-card rounded-3xl p-8 border border-purple-500/30 bg-gradient-to-br from-gray-900 via-gray-900 to-purple-950/30">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
+                    <div>
+                      <span className="text-xs font-bold text-pink-400 tracking-wider uppercase">Project Core Innovation</span>
+                      <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">The Skill Exchange Matching System</h2>
+                      <p className="text-sm text-gray-400 max-w-xl mt-1">
+                        How SkillCampus resolves complex peer dependencies. No AI required: powered by complementary graph bipartite matching!
+                      </p>
+                    </div>
+                    <button 
+                      onClick={() => setActiveTab("matching")}
+                      className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm flex items-center space-x-2"
+                    >
+                      <span>Try Interactive Matcher</span>
+                      <Icon name="arrow-right" className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {/* Student A */}
+                    <div className="bg-gray-800/60 rounded-2xl p-5 border border-purple-500/40 relative">
+                      <div className="flex items-center space-x-3 mb-4">
+                        <img src={currentUser.avatar} className="w-12 h-12 rounded-full object-cover border-2 border-purple-400" />
+                        <div>
+                          <h4 className="font-bold text-white text-sm">Student A (You - Aysha)</h4>
+                          <p className="text-[11px] text-gray-400">Computer Science</p>
+                        </div>
+                      </div>
+                      <div className="space-y-2 text-xs">
+                        <div className="p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-emerald-300">
+                          <span className="font-bold">Teaches:</span> Python Programming
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-pink-950/40 border border-pink-500/30 text-pink-300">
+                          <span className="font-bold">Wants to Learn:</span> UI/UX & Figma
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Student B */}
+                    <div className="bg-gray-800/60 rounded-2xl p-5 border border-indigo-500/40 relative">
+                      <div className="flex items-center space-x-3 mb-4">
+                        <img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80" className="w-12 h-12 rounded-full object-cover border-2 border-indigo-400" />
+                        <div>
+                          <h4 className="font-bold text-white text-sm">Student B (Rahul Sharma)</h4>
+                          <p className="text-[11px] text-gray-400">Interaction Design</p>
+                        </div>
+                      </div>
+                      <div className="space-y-2 text-xs">
+                        <div className="p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-emerald-300">
+                          <span className="font-bold">Teaches:</span> UI/UX & Figma
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-pink-950/40 border border-pink-500/30 text-pink-300">
+                          <span className="font-bold">Wants to Learn:</span> Java Programming
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Student C */}
+                    <div className="bg-gray-800/60 rounded-2xl p-5 border border-pink-500/40 relative">
+                      <div className="flex items-center space-x-3 mb-4">
+                        <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80" className="w-12 h-12 rounded-full object-cover border-2 border-pink-400" />
+                        <div>
+                          <h4 className="font-bold text-white text-sm">Student C (Priya Patel)</h4>
+                          <p className="text-[11px] text-gray-400">Information Tech</p>
+                        </div>
+                      </div>
+                      <div className="space-y-2 text-xs">
+                        <div className="p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-emerald-300">
+                          <span className="font-bold">Teaches:</span> Java Programming
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-pink-950/40 border border-pink-500/30 text-pink-300">
+                          <span className="font-bold">Wants to Learn:</span> Python Programming
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Visual Loop Result */}
+                  <div className="mt-6 p-4 rounded-xl bg-purple-900/30 border border-purple-500/40 flex flex-col sm:flex-row items-center justify-between text-xs text-purple-200 gap-3">
+                    <div className="flex items-center space-x-2">
+                      <Icon name="refresh" className="w-5 h-5 text-purple-400 animate-spin" style={{ animationDuration: '6s' }} />
+                      <span className="font-semibold text-white">Triangular Swap Loop Detected:</span>
+                      <span>Aysha (Python) ➔ Priya (Java) ➔ Rahul (UI/UX) ➔ Aysha</span>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-500/40 font-bold">
+                      100% Complementary Match
+                    </span>
+                  </div>
+                </div>
+
+              </div>
+            )}
+
+            {/* VIEW 2: DISCOVER & SEARCH SKILLS */}
+            {activeTab === "discover" && (
+              <div className="space-y-8">
+                
+                {/* Search & Filter Header */}
+                <div className="glass-card rounded-2xl p-6 space-y-4">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-2xl font-bold text-white">Discover Campus Talents</h2>
+                      <p className="text-xs text-gray-400">Search students by skill name, programming language, design discipline, or college.</p>
+                    </div>
+
+                    {/* Search Bar */}
+                    <div className="relative w-full md:w-80">
+                      <Icon name="search" className="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" />
+                      <input
+                        type="text"
+                        placeholder="Search Python, Figma, Java, DSA..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-900 border border-gray-700 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                      />
+                      {searchQuery && (
+                        <button onClick={() => setSearchQuery("")} className="absolute right-3 top-3 text-gray-400 hover:text-white">
+                          <Icon name="x" className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Category Pills */}
+                  <div className="flex items-center space-x-2 overflow-x-auto pb-1 custom-scroll text-xs">
+                    {["All", "Programming", "Design", "Web Dev", "Computer Science", "Database", "Data Science", "Media"].map(cat => (
+                      <button
+                        key={cat}
+                        onClick={() => setSelectedCategory(cat)}
+                        className={`px-3.5 py-1.5 rounded-full font-medium whitespace-nowrap transition-colors ${
+                          selectedCategory === cat 
+                            ? "bg-purple-600 text-white shadow-md shadow-purple-600/30" 
+                            : "bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700"
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Students Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {students
+                    .filter(student => {
+                      const matchesSearch = searchQuery === "" || 
+                        student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                       (student.college || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+                       student.skillsTeaching.some(s => (s.category || "").toLowerCase().includes(selectedCategory.toLowerCase()));
+                        student.skillsLearning.some(s => s.name.toLowerCase().includes(searchQuery.toLowerCase()));
+
+                      const matchesCategory = selectedCategory === "All" ||
+                        student.skillsTeaching.some(s => (s.category || "").toLowerCase().includes(selectedCategory.toLowerCase()));
+
+                      return matchesSearch && matchesCategory;
+                    })
+                    .map(student => (
+                      <div key={student.id} className="glass-card rounded-2xl p-6 flex flex-col justify-between hover:border-purple-500/40 transition-all group">
+                        
+                        <div>
+                          {/* Student Info Card Top */}
+                          <div className="flex items-start justify-between">
+                            <div className="flex items-center space-x-3">
+                              <img src={student.avatar} alt={student.name} className="w-14 h-14 rounded-2xl object-cover border border-purple-500/30" />
+                              <div>
+                                <h3 className="font-bold text-white text-base group-hover:text-purple-300 transition-colors">{student.name}</h3>
+                                <p className="text-xs text-gray-400">{student.major}</p>
+                                <p className="text-[10px] text-gray-500">{student.college}</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center space-x-1 bg-yellow-950/40 border border-yellow-700/40 px-2 py-0.5 rounded-lg text-yellow-400 text-xs font-bold">
+                              <Icon name="star" className="w-3.5 h-3.5" />
+                              <span>{student.rating}</span>
+                            </div>
+                          </div>
+
+                          <p className="text-xs text-gray-300 mt-4 line-clamp-2">{student.bio}</p>
+
+                          {/* Badges */}
+                          <div className="flex flex-wrap gap-1.5 mt-3">
+                            {student.badges.map((b, i) => (
+                              <span key={i} className="text-[10px] px-2 py-0.5 rounded-md bg-purple-900/40 text-purple-300 border border-purple-700/30">
+                                {b}
+                              </span>
+                            ))}
+                          </div>
+
+                          {/* Skills Teaching */}
+                          <div className="mt-5 space-y-1.5">
+                            <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider">Can Teach:</span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {student.skillsTeaching.map(st => (
+                                <span key={st.id} className="text-xs px-2.5 py-1 rounded-lg bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 flex items-center space-x-1">
+                                  <span>{st.name}</span>
+                                  <span className="text-[9px] px-1 rounded bg-emerald-900/70 text-emerald-200">{st.level}</span>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Skills Wanting to Learn */}
+                          <div className="mt-3 space-y-1.5">
+                            <span className="text-[10px] uppercase font-bold text-pink-400 tracking-wider">Wants to Learn:</span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {student.skillsLearning.map(sl => (
+                                <span key={sl.id} className="text-xs px-2.5 py-1 rounded-lg bg-pink-950/40 border border-pink-500/40 text-pink-300">
+                                  {sl.name}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="mt-6 pt-4 border-t border-gray-800 flex items-center gap-2">
+                          <button
+                            onClick={() => {
+                              openSwapRequestModal(student);
+                            }}
+                            className="flex-1 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs flex items-center justify-center space-x-1.5 shadow-md shadow-purple-600/20"
+                          >
+                            <Icon name="refresh" className="w-3.5 h-3.5" />
+                            <span>Request Skill Swap</span>
+                          </button>
+                        </div>
+
+                      </div>
+                    ))}
+                </div>
+
+              </div>
+            )}
+
+            {/* VIEW 3: SMART MATCHING ENGINE (Direct & Triangular Cycles) */}
+            {activeTab === "matching" && (
+              <div className="space-y-8">
+                
+                {/* Header */}
+                <div className="glass-card rounded-2xl p-6">
+                  <div className="max-w-2xl space-y-2">
+                    <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-purple-900/40 text-purple-300 border border-purple-500/30 text-xs font-semibold">
+                      <Icon name="sparkles" className="w-3.5 h-3.5" />
+                      <span>Complementary Bipartite & Multi-Hop Matcher</span>
+                    </div>
+                    <h2 className="text-3xl font-extrabold text-white">Smart Match Finder</h2>
+                    <p className="text-sm text-gray-300">
+                      Our platform matches what you can teach against what other campus peers want to learn, and vice versa. 
+                      No AI model needed: exact algorithmic mutual interest scoring!
+                    </p>
+                  </div>
+                </div>
+
+                {/* SECTION A: DIRECT 1-to-1 MUTUAL MATCHES */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-white flex items-center space-x-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                      <span>Direct 1-to-1 Skill Matches (High Compatibility)</span>
+                    </h3>
+                    <span className="text-xs text-gray-400">{matches.length} database matches</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {matchingLoading && <p className="text-xs text-gray-400">Loading matches from the database...</p>}
+                    {!matchingLoading && matches.length === 0 && (
+                      <p className="text-xs text-gray-400">No reciprocal matches yet. Add teaching and learning skills to improve your matches.</p>
+                    )}
+                    {matches.map((match, index) => (
+                      <div key={match.id} className="glass-card rounded-2xl p-6 border border-gray-700 relative overflow-hidden">
+                        <div className="absolute top-4 right-4 px-2.5 py-1 rounded-full bg-purple-900/70 border border-purple-400/50 text-purple-300 text-xs font-bold flex items-center space-x-1">
+                          <Icon name="sparkles" className="w-3.5 h-3.5 text-purple-300" />
+                          <span>{match.matchCount} reciprocal skills</span>
+                        </div>
+                        <div className="flex items-center space-x-3 mb-4">
+                          <img src={match.avatar || ""} alt="" className="w-14 h-14 rounded-2xl object-cover border border-purple-500" />
+                          <div>
+                            <h4 className="font-bold text-white text-base">{match.name}</h4>
+                            <p className="text-xs text-gray-400">{match.college}</p>
+                            <div className="flex items-center space-x-1 text-xs text-yellow-400 font-bold mt-0.5">
+                              <Icon name="star" className="w-3.5 h-3.5" />
+                              <span>{match.rating || "New"} Rating ({match.totalReviews} Reviews)</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="p-4 rounded-xl bg-gray-900/80 border border-gray-800 space-y-3 my-4">
+                          <div className="text-xs text-emerald-400 font-semibold">
+                            You teach: {match.youTeach.map(skill => skill.name).join(", ")}
+                          </div>
+                          <div className="border-t border-gray-800"></div>
+                          <div className="text-xs text-pink-400 font-semibold">
+                            {match.name} teaches: {match.theyTeach.map(skill => skill.name).join(", ")}
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => openSwapRequestModal(match)}
+                          className={`w-full py-2.5 rounded-xl ${index === 0 ? "bg-purple-600 hover:bg-purple-500 shadow-lg shadow-purple-600/30" : "bg-gray-800 hover:bg-gray-700"} text-white font-bold text-xs flex items-center justify-center space-x-2`}
+                        >
+                          <Icon name="refresh" className="w-4 h-4" />
+                          <span>Initiate Swap Request</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* SECTION B: MULTI-WAY TRIANGULAR MATCH (As shown in Slide 6) */}
+                <div className="glass-card rounded-3xl p-6 sm:p-8 border-2 border-indigo-500/40 bg-gradient-to-br from-gray-900 via-indigo-950/20 to-purple-950/30">
+                  <div className="max-w-2xl space-y-1 mb-6">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Advanced Algorithmic Feature</span>
+                    <h3 className="text-xl sm:text-2xl font-extrabold text-white">Triangular Multi-Hop Match Cycle</h3>
+                    <p className="text-xs text-gray-300">
+                      When two students cannot exchange directly, SkillCampus finds a 3-way cycle where everyone gets what they want!
+                    </p>
+                  </div>
+
+                  {triangularMatches.length === 0 ? (
+                    <p className="text-xs text-gray-400">No three-student skill cycle is available from current database skills.</p>
+                  ) : triangularMatches.map((cycle, index) => (
+                    <div key={index} className="mt-4 p-4 rounded-xl bg-indigo-950/50 border border-indigo-500/30 text-xs">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 relative py-2">
+                        {[currentUser, ...cycle.students].map((student, studentIndex) => (
+                          <div key={student.id} className="bg-gray-900/90 rounded-2xl p-4 border border-purple-500/40 text-center space-y-2">
+                            <img src={student.avatar || ""} alt="" className="w-14 h-14 rounded-full mx-auto object-cover border-2 border-purple-400" />
+                            <h4 className="font-bold text-white text-sm">{student.name}</h4>
+                            <p className="text-gray-400 text-xs">{student.college}</p>
+                            <p className="text-indigo-200 text-xs">{cycle.exchanges[studentIndex].learnerName} learns {cycle.exchanges[studentIndex].skill} from {cycle.exchanges[studentIndex].teacherName}</p>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="mt-3 text-indigo-200">
+                        Cycle: {cycle.exchanges.map(exchange => `${exchange.teacherName} teaches ${exchange.skill} to ${exchange.learnerName}`).join(" | ")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+              </div>
+            )}
+
+            {/* VIEW 4: SWAP REQUESTS (Incoming & Outgoing) */}
+            {activeTab === "requests" && (
+              <div className="space-y-8">
+                
+                <div className="glass-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-2xl font-bold text-white">Skill Swap Requests</h2>
+                    <p className="text-xs text-gray-400">Accept or counter-propose skill exchange offers from other university peers.</p>
+                  </div>
+
+                  <button
+                    onClick={() => setActiveTab("discover")}
+                    className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center space-x-2 self-start sm:self-auto"
+                  >
+                    <Icon name="plus" className="w-4 h-4" />
+                    <span>Find New Peer to Swap</span>
+                  </button>
+                </div>
+
+                <div className="space-y-4">
+                  {swapRequests.map(req => {
+                    const isIncoming = Number(req.receiverId) === Number(currentUser.id);
+                    return (
+                      <div key={req.id} className="glass-card rounded-2xl p-6 border border-gray-800 hover:border-purple-500/30 transition-all">
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                          
+                          {/* Person Info */}
+                          <div className="flex items-start space-x-4">
+                            <img 
+                              src={isIncoming ? req.senderAvatar : (req.receiverAvatar || currentUser.avatar)} 
+                              className="w-14 h-14 rounded-2xl object-cover border border-purple-500/40" 
+                            />
+                            <div className="space-y-1">
+                              <div className="flex items-center space-x-2">
+                                <h4 className="font-bold text-white text-base">
+                                  {isIncoming ? req.senderName : req.receiverName}
+                                </h4>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                                  req.status === "accepted" ? "bg-emerald-950 text-emerald-400 border border-emerald-500/40" :
+                                  req.status === "rejected" ? "bg-red-950 text-red-400 border border-red-500/40" :
+                                  "bg-amber-950 text-amber-400 border border-amber-500/40"
+                                }`}>
+                                  {req.status}
+                                </span>
+                                <span className="text-[10px] text-gray-500">{isIncoming ? "Incoming" : "Sent by You"}</span>
+                              </div>
+                              <p className="text-xs text-gray-400">{req.senderCollege}</p>
+                              <p className="text-xs text-gray-300 mt-2 bg-gray-900/70 p-3 rounded-xl border border-gray-800 italic">
+                                "{req.message}"
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Time & Match Pill */}
+                          <div className="text-right sm:text-right text-xs text-gray-500 space-y-1">
+                            <span className="inline-block px-2 py-0.5 rounded bg-purple-950 text-purple-300 font-bold text-[10px]">
+                              {req.matchScore}% Match Score
+                            </span>
+                            <p>{req.timestamp}</p>
+                          </div>
+                        </div>
+
+                        {/* Trade Skills Box */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 pt-4 border-t border-gray-800/80">
+                          <div className="p-3 rounded-xl bg-gray-900/60 border border-gray-800">
+                            <span className="text-[10px] uppercase font-bold text-pink-400 tracking-wider">Offered Skill:</span>
+                            <p className="text-xs font-bold text-white mt-0.5">{req.offeredSkill}</p>
+                          </div>
+                          <div className="p-3 rounded-xl bg-gray-900/60 border border-gray-800">
+                            <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider">Requested Skill:</span>
+                            <p className="text-xs font-bold text-white mt-0.5">{req.requestedSkill}</p>
+                          </div>
+                        </div>
+
+                        {/* Actions for Incoming Requests */}
+                        {isIncoming && req.status === "pending" && (
+                          <div className="mt-5 flex items-center justify-end space-x-3 pt-3 border-t border-gray-800">
+                            <button
+                              onClick={() => handleRejectRequest(req.id)}
+                              className="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold text-xs"
+                            >
+                              Decline
+                            </button>
+                            <button
+                              onClick={() => handleAcceptRequest(req.id)}
+                              className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center space-x-1.5 shadow-md shadow-purple-600/30"
+                            >
+                              <Icon name="check" className="w-3.5 h-3.5" />
+                              <span>Accept & Create Session</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {req.status === "accepted" && (
+                          <div className="mt-4 flex items-center justify-between text-xs text-emerald-400 bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-500/20">
+                            <span>Swap Accepted! You can now launch or review sessions in Session Manager.</span>
+                            <button
+                              onClick={() => setActiveTab("sessions")}
+                              className="font-bold underline hover:text-emerald-300"
+                            >
+                              Go to Sessions &rarr;
+                            </button>
+                          </div>
+                        )}
+
+                      </div>
+                    );
+                  })}
+                </div>
+
+              </div>
+            )}
+
+            {/* VIEW 5: SESSION MANAGEMENT (Schedule learning sessions & Virtual Room) */}
+            {activeTab === "sessions" && (
+              <div className="space-y-8">
+                
+                <div className="glass-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-2xl font-bold text-white">Session Management</h2>
+                    <p className="text-xs text-gray-400">Organize, schedule, and join 1-on-1 live voice sessions inside SkillCampus.</p>
+                  </div>
+
+                  <button
+                    onClick={() => openScheduleModal()}
+                    className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center space-x-2"
+                  >
+                    <Icon name="plus" className="w-4 h-4" />
+                    <span>Schedule New Session</span>
+                  </button>
+                </div>
+
+                {/* Sessions List */}
+                <div className="space-y-4">
+                  {sessions.map(session => (
+                    <div key={session.id} className="glass-card rounded-2xl p-6 border border-gray-800 hover:border-purple-500/30 transition-all">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        
+                        <div className="flex items-start space-x-4">
+                          <img src={session.partnerAvatar} className="w-14 h-14 rounded-2xl object-cover border border-purple-500/40" />
+                          <div className="space-y-1">
+                            <div className="flex items-center space-x-2">
+                              <h3 className="font-bold text-white text-base">{session.title}</h3>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                                session.status === "completed" ? "bg-gray-800 text-gray-400" : "bg-emerald-950 text-emerald-300 border border-emerald-500/40"
+                              }`}>
+                                {session.status}
+                              </span>
+                            </div>
+                            <p className="text-xs text-gray-400">With {session.partnerName}</p>
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-gray-300 pt-1">
+                              <span className="flex items-center space-x-1">
+                                <Icon name="calendar" className="w-3.5 h-3.5 text-purple-400" />
+                                <span>{session.date} ({session.time})</span>
+                              </span>
+                              <span className="flex items-center space-x-1 text-cyan-400">
+                                <Icon name="video" className="w-3.5 h-3.5" />
+                                <span>SkillCampus Live Voice</span>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Action buttons */}
+                        <div className="flex items-center gap-2 self-start md:self-auto">
+                          {session.status === "upcoming" ? (
+                            <>
+                              <button
+                                onClick={() => {
+                                  setActiveRoomSession(session);
+                                  setRoomError("");
+                                  setRoomStatus("Connecting to your SkillCampus voice room...");
+                                  setShowVirtualRoom(true);
+                                }}
+                                className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center space-x-1.5 shadow-md shadow-purple-600/30"
+                              >
+                                <Icon name="video" className="w-4 h-4" />
+                                <span>Join Live Session</span>
+                              </button>
+
+                              <button
+                                onClick={() => openReviewForSession(session)}
+                                disabled={completingSessionId === session.id}
+                                className="px-3.5 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold text-xs flex items-center space-x-1"
+                              >
+                                <Icon name="check" className="w-3.5 h-3.5 text-emerald-400" />
+                                <span>{completingSessionId === session.id ? "Completing..." : "Mark Done & Review"}</span>
+                              </button>
+                            </>
+                          ) : session.status === "completed" ? (
+                            <>
+                            <span className="px-3 py-1.5 rounded-xl bg-gray-800/80 text-gray-400 text-xs font-semibold flex items-center space-x-1">
+                              <Icon name="check" className="w-3.5 h-3.5 text-emerald-400" />
+                              <span>Session Completed</span>
+                            </span>
+                            {!session.reviewedByMe && (
+                              <button
+                                onClick={() => openReviewForSession(session)}
+                                className="px-3.5 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold text-xs"
+                              >
+                                Review Session
+                              </button>
+                            )}
+                            </>
+                          ) : (
+                            <span className="px-3 py-1.5 rounded-xl bg-gray-800/80 text-gray-400 text-xs font-semibold">Session Cancelled</span>
+                          )}
+                        </div>
+
+                      </div>
+
+                      {/* Agenda */}
+                      <div className="mt-4 p-3 rounded-xl bg-gray-900/60 border border-gray-800/80 text-xs text-gray-300">
+                        <span className="font-semibold text-purple-300">Session Exchange Agenda:</span> {session.agenda}
+                      </div>
+
+                    </div>
+                  ))}
+                </div>
+
+              </div>
+            )}
+
+            {/* VIEW 6: REVIEWS & CAMPUS RATINGS */}
+            {activeTab === "reviews" && (
+              <div className="space-y-8">
+                
+                {/* Header with Stats */}
+                <div className="glass-card rounded-2xl p-6 sm:p-8 border border-purple-500/20">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+                    <div>
+                      <span className="text-xs uppercase font-bold text-purple-400">Peer Trust & Reliability</span>
+                      <h2 className="text-3xl font-extrabold text-white mt-1">Student Ratings & Reviews</h2>
+                      <p className="text-xs text-gray-400 mt-1">Feedback left by fellow college students after each completed learning session.</p>
+                    </div>
+
+                    <div className="bg-gray-900/80 rounded-2xl p-5 border border-gray-800 text-center">
+                      <div className="flex items-center justify-center space-x-2 text-yellow-400">
+                        <span className="text-4xl font-extrabold text-white">{currentUser.rating}</span>
+                        <div className="flex flex-col text-left">
+                          <div className="flex items-center">
+                            {[1, 2, 3, 4, 5].map(s => <Icon key={s} name="star" className="w-4 h-4 text-yellow-400" />)}
+                          </div>
+                          <span className="text-[10px] text-gray-400">Overall Rating</span>
+                        </div>
+                      </div>
+                      <p className="text-xs text-gray-400 mt-2">{currentUser.totalReviews} Total Verified Reviews</p>
+                    </div>
+
+                    <div className="bg-gray-900/80 rounded-2xl p-5 border border-gray-800 text-center">
+                      <span className="text-3xl font-extrabold text-purple-400">{currentUser.exchangesCompleted}</span>
+                      <p className="text-xs font-bold text-white mt-1">Skill Swaps Completed</p>
+                      <p className="text-[10px] text-gray-400 mt-0.5">100% On-time completion record</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Badges Showcase */}
+                <div className="space-y-3">
+                  <h3 className="text-base font-bold text-white flex items-center space-x-2">
+                    <Icon name="award" className="w-4 h-4 text-yellow-400" />
+                    <span>Unlocked Campus Badges</span>
+                  </h3>
+                  <div className="flex flex-wrap gap-3">
+                    {[
+                      { title: "Verified Student", desc: "College email verified", icon: "shield", color: "from-blue-600 to-indigo-600" },
+                      { title: "Top Mentor", desc: "10+ 5-star ratings", icon: "star", color: "from-yellow-500 to-amber-600" },
+                      { title: "Python Pro", desc: "Verified coding knowledge", icon: "sparkles", color: "from-purple-600 to-pink-600" },
+                      { title: "5+ Swaps", desc: "Active skill exchanger", icon: "refresh", color: "from-emerald-600 to-teal-600" },
+                      { title: "Quick Responder", desc: "Responds in under 1 hour", icon: "check", color: "from-cyan-600 to-blue-600" }
+                    ].map(b => (
+                      <div key={b.title} className="glass-card rounded-xl p-3.5 flex items-center space-x-3 border border-gray-800 hover:border-purple-500/40">
+                        <div className={`w-9 h-9 rounded-lg bg-gradient-to-br ${b.color} flex items-center justify-center text-white`}>
+                          <Icon name={b.icon} className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <p className="font-bold text-white text-xs">{b.title}</p>
+                          <p className="text-[10px] text-gray-400">{b.desc}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Reviews List */}
+                <div className="space-y-4">
+                  <h3 className="text-base font-bold text-white">Peer Feedback History</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {reviews.map(rev => (
+                      <div key={rev.id} className="glass-card rounded-2xl p-5 border border-gray-800 space-y-3">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center space-x-3">
+                            <img src={rev.authorAvatar} className="w-10 h-10 rounded-full object-cover border border-purple-500/40" />
+                            <div>
+                              <h4 className="font-bold text-white text-xs">{rev.authorName}</h4>
+                              <p className="text-[10px] text-gray-400">{rev.authorCollege}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-0.5 text-yellow-400">
+                            {[...Array(rev.rating)].map((_, i) => <Icon key={i} name="star" className="w-3.5 h-3.5" />)}
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-gray-300 leading-relaxed italic">
+                          "{rev.comment}"
+                        </p>
+
+                        <div className="flex flex-wrap gap-1.5 pt-2 border-t border-gray-800/80">
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-950 text-purple-300">
+                            Skill: {rev.skill}
+                          </span>
+                          {rev.tags && rev.tags.map(t => (
+                            <span key={t} className="text-[10px] px-2 py-0.5 rounded bg-gray-800 text-gray-300">
+                              ✓ {t}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+              </div>
+            )}
+
+            {/* VIEW 7: PROJECT GUIDE & VIVA PRESENTATION MODE (Based on Slide 4, 5, 6, 7) */}
+            {activeTab === "guide" && (
+              <div className="space-y-8">
+                
+                {/* Header */}
+                <div className="glass-card rounded-3xl p-8 border-2 border-cyan-500/30 bg-gradient-to-br from-gray-900 via-gray-900 to-cyan-950/20">
+                  <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-900/40 border border-cyan-500/40 text-cyan-300 text-xs font-semibold mb-3">
+                    <Icon name="info" className="w-3.5 h-3.5" />
+                    <span>Project Presentation & Viva Mode</span>
+                  </div>
+                  <h2 className="text-3xl font-extrabold text-white">How to Explain SkillCampus to Your Project Guide</h2>
+                  <p className="text-sm text-gray-300 max-w-2xl mt-1">
+                    Everything you need to confidently demonstrate and defend this project during evaluations and professor reviews.
+                  </p>
+                </div>
+
+                {/* 1. Official Pitch (From Slide 7) */}
+                <div className="glass-card rounded-2xl p-6 border border-gray-800 space-y-3">
+                  <h3 className="font-bold text-white text-base text-cyan-300">1. Standard 60-Second Elevator Pitch (For Guide/Examiner)</h3>
+                  <blockquote className="p-4 rounded-xl bg-gray-900/90 border-l-4 border-cyan-500 text-sm text-gray-200 leading-relaxed italic">
+                    "SkillCampus is a peer-to-peer skill exchange platform designed specifically for college students. 
+                    The main objective is to create a collaborative learning environment where students can teach skills 
+                    they already know and learn new skills from their peers in return. The platform provides student profiles, 
+                    skill discovery, bipartite complementary matching, exchange requests, session scheduling, and peer reviews. 
+                    It encourages active knowledge sharing, completely eliminates dependency on expensive paid courses, and helps students build practical industry skills."
+                  </blockquote>
+                </div>
+
+                {/* 2. Architecture & Modules (From Slide 4 & 5) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  
+                  {/* System Modules Table */}
+                  <div className="glass-card rounded-2xl p-6 border border-gray-800 space-y-4">
+                    <h3 className="font-bold text-white text-base">2. Implemented Modules (Slide 4)</h3>
+                    <div className="space-y-2 text-xs">
+                      {[
+                        { module: "Authentication", purpose: "Registration, student credentials & JWT token security" },
+                        { module: "Student Profile", purpose: "Personal details, degree, college & skill catalog" },
+                        { module: "Skill Management", purpose: "Add, edit, remove skills to teach & learn with proficiency levels" },
+                        { module: "Skill Search", purpose: "Discover peers across categories, colleges, and keywords" },
+                        { module: "Smart Matching", purpose: "Direct 1-to-1 mutual match & 3-way triangular cycle resolution" },
+                        { module: "Swap Requests", purpose: "Propose, accept, or reject peer knowledge exchanges" },
+                        { module: "Session Management", purpose: "Schedule dates, times, agenda & launch virtual room" },
+                        { module: "Reviews & Badges", purpose: "5-star rating feedback and reputation badges" }
+                      ].map(m => (
+                        <div key={m.module} className="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 flex items-start justify-between">
+                          <span className="font-bold text-purple-300 w-1/3">{m.module}</span>
+                          <span className="text-gray-300 w-2/3">{m.purpose}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Technical Stack & Database (Slide 5) */}
+                  <div className="glass-card rounded-2xl p-6 border border-gray-800 space-y-4">
+                    <h3 className="font-bold text-white text-base">3. Technology Architecture (Slide 5)</h3>
+                    
+                    <div className="space-y-3 text-xs">
+                      <div className="p-3 rounded-xl bg-purple-950/30 border border-purple-500/30">
+                        <span className="font-bold text-purple-300">Frontend:</span>
+                        <p className="text-gray-300 mt-0.5">React.js, Tailwind CSS, Component Modular State, LocalStorage Persistence.</p>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-indigo-950/30 border border-indigo-500/30">
+                        <span className="font-bold text-indigo-300">Backend Runtime & API:</span>
+                        <p className="text-gray-300 mt-0.5">Node.js + Express.js REST APIs with JWT Bearer Token Middleware.</p>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-blue-950/30 border border-blue-500/30">
+                        <span className="font-bold text-blue-300">Relational Database (MySQL):</span>
+                        <p className="text-gray-300 mt-0.5">Tables: `users`, `skills_teaching`, `skills_learning`, `swap_requests`, `sessions`, `reviews`, `badges`.</p>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-amber-950/30 border border-amber-500/30">
+                        <span className="font-bold text-amber-300">Important Note for Examiners (Slide 5):</span>
+                        <p className="text-gray-300 mt-0.5">"This project does NOT require AI. Its core innovation is deterministic complementary skill-exchange matching and cyclic trade resolution."</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Common Project Viva Questions & Ideal Answers */}
+                <div className="glass-card rounded-2xl p-6 border border-gray-800 space-y-4">
+                  <h3 className="font-bold text-white text-base text-pink-300">4. Frequently Asked Viva Questions</h3>
+                  
+                  <div className="space-y-3 text-xs">
+                    <div className="p-4 rounded-xl bg-gray-900/80 border border-gray-800 space-y-1.5">
+                      <p className="font-bold text-white">Q1: How does the matching algorithm work?</p>
+                      <p className="text-gray-300 leading-relaxed">
+                        Answer: The algorithm compares Student A's teaching list with Student B's learning list, and vice versa. 
+                        When both have mutual matches, compatibility is 95-100%. If only one direction matches, the system evaluates 
+                        directed cyclic paths (e.g. A ➔ B ➔ C ➔ A) to construct triangular 3-way swaps.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-gray-900/80 border border-gray-800 space-y-1.5">
+                      <p className="font-bold text-white">Q2: How do you prevent ghosting or low-quality sessions?</p>
+                      <p className="text-gray-300 leading-relaxed">
+                        Answer: Through peer accountability. Students earn verified ratings, reviews, and reputation badges 
+                        (like "Top Mentor" or "Quick Responder"). Users with poor attendance or ratings have their request privileges throttled.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-gray-900/80 border border-gray-800 space-y-1.5">
+                      <p className="font-bold text-white">Q3: Why is this better than watching YouTube or Udemy?</p>
+                      <p className="text-gray-300 leading-relaxed">
+                        Answer: Most online courses have a drop-out rate of over 85% because they lack 1-on-1 feedback, live debugging, 
+                        and accountability. Peer learning forces active participation and costs $0.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            )}
+
+          </main>
+
+          {/* FOOTER */}
+          <footer className="mt-auto border-t border-gray-800/80 bg-gray-950/70 py-8">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-400 gap-4">
+              <div className="flex items-center space-x-2">
+                <span className="font-bold text-white">SkillCampus</span>
+                <span>— College Peer Skill Exchange Platform</span>
+              </div>
+              <div className="flex items-center space-x-4">
+                <button onClick={resetDemoData} className="hover:text-pink-400 transition-colors">
+                  Reset Demo Data
+                </button>
+                <span>•</span>
+                <button onClick={() => setActiveTab("guide")} className="hover:text-cyan-400 transition-colors">
+                  Project Guide Docs
+                </button>
+              </div>
+            </div>
+          </footer>
+
+          {/* --- MODAL 1: STUDENT PROFILE & SKILL MANAGEMENT --- */}
+          {showProfileModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+              <div className="glass-card rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto custom-scroll p-6 sm:p-8 border border-purple-500/40 space-y-6">
+                
+                <div className="flex items-center justify-between pb-4 border-b border-gray-800">
+                  <div className="flex items-center space-x-3">
+                    <img src={currentUser.avatar} className="w-14 h-14 rounded-full object-cover border-2 border-purple-400" />
+                    <div>
+                      <h3 className="font-bold text-white text-lg">{currentUser.name}</h3>
+                      <p className="text-xs text-gray-400">{currentUser.major} • {currentUser.year}</p>
+                      <p className="text-[11px] text-purple-400">{currentUser.college}</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowProfileModal(false)} className="text-gray-400 hover:text-white p-1">
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Bio */}
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-gray-300 uppercase tracking-wider">Student Bio</label>
+                  <p className="text-xs text-gray-200 bg-gray-900/80 p-3 rounded-xl border border-gray-800">{currentUser.bio}</p>
+                </div>
+
+                {/* Skills Teaching Section */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Skills I Can Teach:</span>
+                    <button
+                      onClick={() => {
+                        setSkillModalType("teach");
+                        setShowAddSkillModal(true);
+                      }}
+                      className="text-xs text-purple-400 hover:text-purple-300 font-bold flex items-center space-x-1"
+                    >
+                      <Icon name="plus" className="w-3.5 h-3.5" />
+                      <span>Add Skill to Teach</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {currentUser.skillsTeaching.map(skill => (
+                      <div key={skill.id} className="p-3 rounded-xl bg-gray-900/80 border border-emerald-500/30 flex items-center justify-between text-xs">
+                        <div>
+                          <div className="flex items-center space-x-2">
+                            <span className="font-bold text-white">{skill.name}</span>
+                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/50">{skill.level}</span>
+                          </div>
+                          <p className="text-gray-400 text-[11px] mt-0.5">{skill.desc}</p>
+                        </div>
+                        <button onClick={() => handleDeleteSkill("teach", skill.id)} className="text-gray-500 hover:text-red-400 p-1">
+                          <Icon name="x" className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Skills Learning Section */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-pink-400 uppercase tracking-wider">Skills I Want to Learn:</span>
+                    <button
+                      onClick={() => {
+                        setSkillModalType("learn");
+                        setShowAddSkillModal(true);
+                      }}
+                      className="text-xs text-purple-400 hover:text-purple-300 font-bold flex items-center space-x-1"
+                    >
+                      <Icon name="plus" className="w-3.5 h-3.5" />
+                      <span>Add Skill to Learn</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {currentUser.skillsLearning.map(skill => (
+                      <div key={skill.id} className="p-3 rounded-xl bg-gray-900/80 border border-pink-500/30 flex items-center justify-between text-xs">
+                        <div>
+                          <div className="flex items-center space-x-2">
+                            <span className="font-bold text-white">{skill.name}</span>
+                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-pink-950 text-pink-300 border border-pink-700/50">{skill.priority} Priority</span>
+                          </div>
+                          <p className="text-gray-400 text-[11px] mt-0.5">{skill.goal}</p>
+                        </div>
+                        <button onClick={() => handleDeleteSkill("learn", skill.id)} className="text-gray-500 hover:text-red-400 p-1">
+                          <Icon name="x" className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Close Button */}
+                <div className="pt-4 border-t border-gray-800 flex justify-end">
+                  <button
+                    onClick={() => setShowProfileModal(false)}
+                    className="px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs"
+                  >
+                    Done
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {/* --- MODAL 2: ADD SKILL MODAL --- */}
+          {showAddSkillModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+              <div className="glass-card rounded-3xl max-w-md w-full p-6 border border-purple-500/40 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-white text-base">
+                    {skillModalType === "teach" ? "Add Skill You Can Teach" : "Add Skill You Want to Learn"}
+                  </h3>
+                  <button onClick={() => setShowAddSkillModal(false)} className="text-gray-400 hover:text-white">
+                    <Icon name="x" className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form key={reviewTargetSession && reviewTargetSession.id} onSubmit={(e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.target);
+                  handleAddSkill({
+                    name: fd.get("name"),
+                    category: fd.get("category"),
+                    level: fd.get("level"),
+                    priority: fd.get("priority"),
+                    desc: fd.get("desc")
+                  });
+                }} className="space-y-3 text-xs">
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Skill Name</label>
+                    <input
+                      name="name"
+                      required
+                      placeholder="e.g. Graphic Designing, Java, UI/UX..."
+                      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Category</label>
+                    <select
+                      name="category"
+                      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                    >
+                      <option value="Programming">Programming</option>
+                      <option value="Design">Design</option>
+                      <option value="Web Dev">Web Dev</option>
+                      <option value="Computer Science">Computer Science</option>
+                      <option value="Database">Database</option>
+                      <option value="Media">Media</option>
+                      <option value="Soft Skills">Soft Skills</option>
+                    </select>
+                  </div>
+
+                  {skillModalType === "teach" ? (
+                    <div>
+                      <label className="block text-gray-300 font-semibold mb-1">Proficiency Level</label>
+                      <select
+                        name="level"
+                        className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                      >
+                        <option value="Intermediate">Intermediate</option>
+                        <option value="Advanced">Advanced</option>
+                        <option value="Expert">Expert</option>
+                        <option value="Beginner">Beginner</option>
+                      </select>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-gray-300 font-semibold mb-1">Learning Priority</label>
+                      <select
+                        name="priority"
+                        className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                      >
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                      </select>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">
+                      {skillModalType === "teach" ? "What will you teach?" : "What is your learning goal?"}
+                    </label>
+                    <textarea
+                      name="desc"
+                      required
+                      rows="2"
+                      placeholder="Brief description of what you'll cover..."
+                      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                    ></textarea>
+                  </div>
+
+                  <div className="pt-2 flex justify-end space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddSkillModal(false)}
+                      className="px-4 py-2 rounded-xl bg-gray-800 text-gray-300"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold"
+                    >
+                      Save Skill
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* --- MODAL 3: SEND SWAP REQUEST --- */}
+          {showRequestModal && selectedStudentForSwap && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+              <div className="glass-card rounded-3xl max-w-lg w-full p-6 sm:p-8 border border-purple-500/40 space-y-5">
+                
+                <div className="flex items-center justify-between pb-3 border-b border-gray-800">
+                  <div className="flex items-center space-x-3">
+                    <img src={selectedStudentForSwap.avatar} className="w-12 h-12 rounded-full object-cover border border-purple-400" />
+                    <div>
+                      <h3 className="font-bold text-white text-base">Request Swap with {selectedStudentForSwap.name}</h3>
+                      <p className="text-xs text-gray-400">{selectedStudentForSwap.college}</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowRequestModal(false)} className="text-gray-400 hover:text-white">
+                    <Icon name="x" className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={(e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.target);
+                  handleSendSwapRequest({
+  offeredSkillId: fd.get("offeredSkillId"),
+  requestedSkillId: fd.get("requestedSkillId"),
+  proposedSchedule: fd.get("proposedSchedule"),
+  message: fd.get("message")
+});
+                }} className="space-y-4 text-xs">
+                  
+                 
+<div>
+  <label className="block text-gray-300 font-semibold mb-1">
+    Skill You Will Teach in Exchange
+  </label>
+
+  {proposalTeachingSkills.length > 0 ? (
+    <select
+      name="offeredSkillId"
+      required
+      defaultValue=""
+      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+    >
+      <option value="" disabled>Select a skill you can teach</option>
+      {proposalTeachingSkills.map(skill => (
+        <option key={skill.id} value={skill.id}>
+          {skill.name}
+        </option>
+      ))}
+    </select>
+  ) : (
+    <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3">
+      <p className="text-amber-300">You have no teaching skills saved.</p>
+      <button
+        type="button"
+        onClick={() => {
+          setShowRequestModal(false);
+          setSkillModalType("teach");
+          setShowAddSkillModal(true);
+        }}
+        className="mt-2 text-xs font-bold text-purple-300 hover:text-purple-200"
+      >
+        Add a skill you can teach
+      </button>
+    </div>
+  )}
+</div>
+
+<div>
+  <label className="block text-gray-300 font-semibold mb-1">
+    Skill You Want Them to Teach You
+  </label>
+
+  <select
+    name="requestedSkillId"
+    required
+    defaultValue=""
+    className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+  >
+    <option value="" disabled>Select a skill you want to learn</option>
+
+    {(selectedStudentForSwap.skillsTeaching || []).map(skill => (
+      <option key={skill.id} value={skill.id}>
+        {skill.name}
+      </option>
+    ))}
+  </select>
+</div>
+
+
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Preferred Days & Times</label>
+                    <input
+                      name="proposedSchedule"
+                      defaultValue="Tuesday & Thursday evenings"
+                      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Personal Message & Learning Goals</label>
+                    <textarea
+                      name="message"
+                      rows="3"
+                      required
+                      defaultValue={`Hi ${selectedStudentForSwap.name}! I'd love to exchange skills with you. Let's set up a peer learning session!`}
+                      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                    ></textarea>
+                  </div>
+
+                  <div className="pt-2 flex justify-end space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowRequestModal(false)}
+                      className="px-4 py-2 rounded-xl bg-gray-800 text-gray-300"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold flex items-center space-x-1.5"
+                    >
+                      <Icon name="refresh" className="w-3.5 h-3.5" />
+                      <span>Send Proposal</span>
+                    </button>
+                  </div>
+
+                </form>
+
+              </div>
+            </div>
+          )}
+
+          {/* --- MODAL 4: SCHEDULE SESSION MODAL --- */}
+          {showScheduleModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+              <div className="glass-card rounded-3xl max-w-lg w-full p-6 sm:p-8 border border-purple-500/40 space-y-4">
+                
+                <div className="flex items-center justify-between pb-3 border-b border-gray-800">
+                  <h3 className="font-bold text-white text-base">Schedule Learning Session</h3>
+                  <button onClick={() => setShowScheduleModal(false)} className="text-gray-400 hover:text-white">
+                    <Icon name="x" className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form key={selectedSessionRequestId} onSubmit={(e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.target);
+                  const acceptedRequest = swapRequests.find(request =>
+                    String(request.id) === String(fd.get("requestId")) &&
+                    request.status === "accepted"
+                  );
+                  if (!acceptedRequest) {
+                    triggerToast("Select an accepted proposal before scheduling.");
+                    return;
+                  }
+                  handleScheduleSession({
+                    requestId: Number(acceptedRequest.id),
+                    date: fd.get("date"),
+                    time: fd.get("time"),
+                    title: fd.get("title"),
+                    platform: fd.get("platform"),
+                    agenda: fd.get("agenda")
+                  });
+                }} className="space-y-3 text-xs">
+
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Session Title</label>
+                    <input
+                      name="title"
+                      required
+                      defaultValue={selectedScheduleRequest ? `${selectedScheduleRequest.offeredSkill} & ${selectedScheduleRequest.requestedSkill} Exchange` : ""}
+                      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Exchange Partner</label>
+                    <select
+                      name="requestId"
+                      required
+                      value={selectedSessionRequestId}
+                      onChange={e => setSelectedSessionRequestId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                    >
+                      {swapRequests.filter(request => request.status === "accepted").map(request => {
+                        const partnerName = Number(request.senderId) === Number(currentUser.id)
+                          ? request.receiverName
+                          : request.senderName;
+                        return (
+                        <option key={request.id} value={request.id}>
+                          {partnerName} ({request.offeredSkill} / {request.requestedSkill})
+                        </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-gray-300 font-semibold mb-1">Date</label>
+                      <input
+                        type="date"
+                        name="date"
+                        required
+                        defaultValue={(() => {
+                          const tomorrow = new Date();
+                          tomorrow.setDate(tomorrow.getDate() + 1);
+                          return `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+                        })()}
+                        className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-gray-300 font-semibold mb-1">Time Slot</label>
+                      <input
+                        type="time"
+                        name="time"
+                        required
+                        defaultValue="17:00"
+                        className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-gray-300 font-semibold mb-1">You Will Teach</label>
+                      <input
+                        name="teachingSkill"
+                        readOnly
+                        value={scheduleTeachingSkill}
+                        className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-gray-300 font-semibold mb-1">Partner Teaches</label>
+                      <input
+                        name="learningSkill"
+                        readOnly
+                        value={scheduleLearningSkill}
+                        className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Meeting Room</label>
+                    <input type="hidden" name="platform" value="SkillCampus Live Voice" />
+                    <p className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white">
+                      SkillCampus Live Voice Room
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Agenda & Exercises</label>
+                    <textarea
+                      name="agenda"
+                      rows="2"
+                      defaultValue=""
+                      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                    ></textarea>
+                  </div>
+
+                  <div className="pt-2 flex justify-end space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowScheduleModal(false)}
+                      className="px-4 py-2 rounded-xl bg-gray-800 text-gray-300"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold"
+                    >
+                      Confirm Schedule
+                    </button>
+                  </div>
+
+                </form>
+
+              </div>
+            </div>
+          )}
+
+          {/* --- MODAL 5: LIVE VOICE SESSION --- */}
+          {showVirtualRoom && activeRoomSession && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl">
+              <div className="glass-card rounded-3xl max-w-4xl w-full p-6 sm:p-8 border border-purple-500/50 space-y-6">
+                
+                {/* Header */}
+                <div className="flex items-center justify-between pb-4 border-b border-gray-800">
+                  <div className="flex items-center space-x-3">
+                    <span className="w-3 h-3 rounded-full bg-red-500 animate-ping"></span>
+                    <div>
+                      <h3 className="font-bold text-white text-lg">{activeRoomSession.title}</h3>
+                      <p className="text-xs text-gray-400">SkillCampus Live Voice Session with {activeRoomSession.partnerName}</p>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={leaveVirtualRoom}
+                    className="px-4 py-2 rounded-xl bg-red-600/80 hover:bg-red-500 text-white font-bold text-xs"
+                  >
+                    End Session
+                  </button>
+                </div>
+
+                {/* Voice participants */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="rounded-2xl bg-gray-900 min-h-40 overflow-hidden border border-gray-800 flex flex-col items-center justify-center p-5">
+                    <img src={activeRoomSession.partnerAvatar || ""} alt="" className="w-20 h-20 rounded-full object-cover border-4 border-purple-500 shadow-2xl" />
+                    <div className="mt-4 text-center">
+                      <p className="font-bold text-white">{activeRoomSession.partnerName}</p>
+                      <p className="mt-1 text-xs text-gray-400">
+                        {remotePeerConnected ? "Live audio connected" : "Waiting for audio connection"}
+                      </p>
+                    </div>
+                    <div className="mt-3 px-2.5 py-1 rounded-lg bg-black/40 text-xs font-semibold text-white flex items-center space-x-1.5">
+                      <span className={`w-2 h-2 rounded-full ${remotePeerConnected ? "bg-emerald-400" : "bg-amber-400"}`}></span>
+                      <span>{remotePeerConnected ? "Connected" : "Not connected"}</span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-gray-900 min-h-40 overflow-hidden border border-gray-800 flex flex-col items-center justify-center p-5">
+                    <img src={currentUser.avatar || ""} alt="" className="w-20 h-20 rounded-full object-cover border-4 border-indigo-500 shadow-2xl" />
+                    <div className="mt-4 text-center">
+                      <p className="font-bold text-white">{currentUser.name} (You)</p>
+                      <p className="mt-1 text-xs text-gray-400">
+                        {microphoneEnabled ? "Microphone on" : "Microphone muted"}
+                      </p>
+                    </div>
+                    <div className="mt-3 px-2.5 py-1 rounded-lg bg-black/40 text-xs font-semibold text-white flex items-center space-x-1.5">
+                      <span className={`w-2 h-2 rounded-full ${microphoneEnabled ? "bg-emerald-400" : "bg-red-400"}`}></span>
+                      <span>{microphoneEnabled ? "Your mic is live" : "You are muted"}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <audio ref={remoteAudioRef} autoPlay playsInline className="hidden"></audio>
+                {roomStatus && <p className="text-xs text-gray-300" role="status">{roomStatus}</p>}
+                {roomError && <p className="text-xs text-red-400" role="alert">{roomError}</p>}
+                {audioPlaybackBlocked && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await remoteAudioRef.current?.play();
+                        setAudioPlaybackBlocked(false);
+                        setRoomError("");
+                        setRoomStatus(`Live audio connected with ${activeRoomSession.partnerName}.`);
+                      } catch (error) {
+                        console.error("Enable partner audio error:", error);
+                        setRoomError("Incoming audio is still blocked. Check this site's sound permissions and try again.");
+                      }
+                    }}
+                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs"
+                  >
+                    Enable Partner Audio
+                  </button>
+                )}
+
+                {/* Collaborative Scratchpad / Notes */}
+                <div className="p-4 rounded-2xl bg-gray-900/80 border border-gray-800 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                   <span className="font-bold text-purple-300">Session Notes:</span>
+                   <span className="text-gray-500">Private to this browser</span>
+                  </div>
+                  <textarea
+                    rows="4"
+                    className="w-full bg-black/50 border border-gray-800 rounded-xl p-3 text-xs text-gray-200 font-mono focus:outline-none focus:border-purple-500"
+                  ></textarea>
+                </div>
+
+                {/* Room Controls */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
+                    <span className="px-2.5 py-1 rounded-md bg-gray-800 text-gray-200">Voice room</span>
+                    <button
+                      onClick={() => {
+                        const nextEnabled = !microphoneEnabled;
+                        if (localStreamRef.current) {
+                          localStreamRef.current.getAudioTracks().forEach(track => {
+                            track.enabled = nextEnabled;
+                          });
+                        }
+                        setMicrophoneEnabled(nextEnabled);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold"
+                      disabled={!localStreamRef.current}
+                    >
+                      {microphoneEnabled ? "Mute Microphone" : "Unmute Microphone"}
+                    </button>
+                    {microphoneDevices.length > 1 && (
+                      <label className="flex items-center gap-2">
+                        <span>Microphone</span>
+                        <select
+                          value={selectedMicrophoneId}
+                          onChange={handleMicrophoneChange}
+                          className="max-w-56 px-2 py-1.5 rounded-lg bg-gray-800 border border-gray-700 text-gray-100"
+                        >
+                          <option value="">System default</option>
+                          {microphoneDevices.map(device => (
+                            <option key={device.deviceId} value={device.deviceId}>{device.label}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={completingSessionId === activeRoomSession.id}
+                    onClick={async () => {
+                      const completed = await openReviewForSession(activeRoomSession);
+                      if (completed) leaveVirtualRoom();
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-wait text-white font-bold text-xs flex items-center space-x-1.5"
+                  >
+                    <Icon name="check" className="w-4 h-4" />
+                    <span>{completingSessionId === activeRoomSession.id ? "Completing..." : "Complete Session & Leave Review"}</span>
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {/* --- MODAL 6: LEAVE REVIEW MODAL --- */}
+          {showReviewModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+              <div className="glass-card rounded-3xl max-w-md w-full p-6 sm:p-8 border border-purple-500/40 space-y-5">
+                
+                <div className="flex items-center justify-between pb-3 border-b border-gray-800">
+                  <h3 className="font-bold text-white text-base">Rate Your Learning Exchange</h3>
+                  <button onClick={() => setShowReviewModal(false)} className="text-gray-400 hover:text-white">
+                    <Icon name="x" className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={(e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.target);
+                  handleSubmitReview({
+                    rating: parseInt(fd.get("rating") || 5),
+                    skill: fd.get("skill"),
+                    comment: fd.get("comment"),
+                    tags: ["Punctual", "Clear Explanations", "Great Peer"]
+                  });
+                }} className="space-y-4 text-xs">
+                  
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Star Rating</label>
+                    <select
+                      name="rating"
+                      defaultValue="5"
+                      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-yellow-400 font-bold focus:outline-none focus:border-purple-500"
+                    >
+                      <option value="5">⭐⭐⭐⭐⭐ 5 Stars (Outstanding Mentor)</option>
+                      <option value="4">⭐⭐⭐⭐ 4 Stars (Very Good)</option>
+                      <option value="3">⭐⭐⭐ 3 Stars (Average)</option>
+                      <option value="2">⭐⭐ 2 Stars</option>
+                      <option value="1">⭐ 1 Star</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Skill Taught</label>
+                    <input
+                      name="skill"
+                      readOnly
+                      value={reviewTargetSession ? reviewTargetSession.reviewSkill : ""}
+                      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Feedback & Recommendation</label>
+                    <textarea
+                      name="comment"
+                      required
+                      rows="3"
+                      placeholder="How clear was their explanation? Did they provide useful practice examples?"
+                      className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-purple-500"
+                    ></textarea>
+                  </div>
+
+                  <div className="pt-2 flex justify-end space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowReviewModal(false)}
+                      className="px-4 py-2 rounded-xl bg-gray-800 text-gray-300"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold"
+                    >
+                      Submit Review & Rating
+                    </button>
+                  </div>
+
+                </form>
+
+              </div>
+            </div>
+          )}
+
+        </div>
+      );
+    }
+
+    // Render the App
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<SkillCampusEntry AppComponent={App} />);
+  </script>
+</body>
+</html>
